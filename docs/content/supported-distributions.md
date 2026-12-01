@@ -6,7 +6,7 @@ description: Which Linux distributions and macOS releases DeaconGuard scans, the
 | Distribution | Versions | Advisory data |
 | --- | --- | --- |
 | Ubuntu LTS | 18.04, 20.04, 22.04, 24.04, 26.04 | Canonical CVE OVAL: packages and the running kernel. |
-| Debian | 12 (Bookworm), 13 (Trixie) | Debian Security Tracker: source-package status and fixed versions. |
+| Debian | 12 (Bookworm), 13 (Trixie) | Debian Security Tracker: source-package status and fixed versions. CVEs Debian hasn't rated yet get their CVSS v3 score from [OSV](https://osv.dev). |
 | Red Hat Enterprise Linux | 8, 9 | Red Hat's official OVAL feeds. |
 | Rocky Linux | 8, 9, 10 | Rocky's errata (`updateinfo`) from the BaseOS and AppStream repositories. |
 | AlmaLinux | 8, 9, 10 | AlmaLinux's OVAL errata. |
@@ -77,8 +77,8 @@ The server downloads the advisory data, so it needs HTTPS access to the hosts fo
 
 | Distribution | Hosts |
 | --- | --- |
-| Ubuntu | `security-metadata.canonical.com` |
-| Debian | `security-tracker.debian.org` |
+| Ubuntu | `security-metadata.canonical.com`, `api.osv.dev` (scores for CVEs Ubuntu hasn't rated) |
+| Debian | `security-tracker.debian.org`, `api.osv.dev` (scores for CVEs Debian hasn't rated) |
 | Red Hat Enterprise Linux | `security.access.redhat.com` |
 | Rocky Linux | `dl.rockylinux.org` |
 | AlmaLinux | `security.almalinux.org` |

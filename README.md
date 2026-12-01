@@ -544,7 +544,7 @@ When sudo needs a password, the scan pauses and the browser asks for it. The ans
 | Distribution | Releases | Advisory data | Feed host |
 | --- | --- | --- | --- |
 | Ubuntu | 18.04, 20.04, 22.04, 24.04, 26.04 LTS | Canonical's CVE OVAL, with running-kernel checks | `security-metadata.canonical.com` |
-| Debian | 12 (Bookworm), 13 (Trixie) | Debian Security Tracker: source package statuses and fixed versions | `security-tracker.debian.org` |
+| Debian | 12 (Bookworm), 13 (Trixie) | Debian Security Tracker: source package statuses and fixed versions; CVEs Debian hasn't rated get their CVSS score from OSV | `security-tracker.debian.org`, `api.osv.dev` |
 | Red Hat Enterprise Linux | 8, 9 | Red Hat's OVAL | `security.access.redhat.com` |
 | Rocky Linux | 8, 9, 10 | Rocky's errata (`updateinfo`) from the BaseOS and AppStream repositories | `dl.rockylinux.org` |
 | AlmaLinux | 8, 9, 10 | AlmaLinux's OVAL errata | `security.almalinux.org` |
@@ -582,7 +582,7 @@ Every package finding says what clears it, on every supported distribution:
 | Ubuntu Pro | Ubuntu publishes the fix only in Ubuntu Pro (ESM). | `sudo pro attach` |
 | No fix yet | The distribution knows about it but has not published a fix (Ubuntu's "needs fixing", Debian's open, no-dsa, and postponed). Updating cannot help until it does. | Nothing yet; it clears once a fix ships and you update. |
 
-The dashboard leads with **To fix now** (updates and restarts) and lists the rest by what clears them, never as clean. Severity is the distribution's own rating: Ubuntu's priority, Debian's urgency, and the advisory severity of Red Hat, the rebuilds, Oracle, Fedora, SUSE and Amazon. For Ubuntu, the generic CVSS rating is shown beside it when it differs, since Ubuntu's priority accounts for how the package is built and used on Ubuntu. The RPM distributions' feeds only list issues that have a fix, so their findings are never "No fix yet".
+The dashboard leads with **To fix now** (updates and restarts) and lists the rest by what clears them, never as clean. Severity is the distribution's own rating: Ubuntu's priority, Debian's urgency, and the advisory severity of Red Hat, the rebuilds, Oracle, Fedora, SUSE and Amazon. For Ubuntu, the generic CVSS rating is shown beside it when it differs, since Ubuntu's priority accounts for how the package is built and used on Ubuntu. Debian leaves many CVEs unrated ("not yet assigned"); from 1.36.1 those, and any CVE Ubuntu hasn't rated, take their CVSS v3 score from OSV (only CVE IDs are sent), and stay unknown only when no score is published. The RPM distributions' feeds only list issues that have a fix, so their findings are never "No fix yet".
 
 Package reports cover the installed DPKG/RPM packages and the running kernel where the platform's feed supports it; they do not cover applications outside the system package manager or containers. The optional checks look for common signs of tampering and misconfiguration, not every possible compromise. No report is a claim that a machine is secure. Missing, invalid, stale-without-cache, or unsupported advisory data must not be interpreted as zero vulnerabilities.
 
