@@ -57,7 +57,7 @@ Every package finding says what clears it, on every supported distribution, so a
 
 The dashboard leads with **To fix now**, the findings an update or a restart fixes, and lists the rest by what clears them. They are still counted, never shown as clean. Each host's page has a **What to do** card with the packages in each group and the command for that machine.
 
-**Severity is the distribution's own rating:** Ubuntu's priority, Debian's urgency, and the advisory severity of Red Hat, the rebuilds, Oracle, Fedora, SUSE and Amazon. They account for how the package is built and used on that distribution, so a CVE with a high generic (CVSS) score can be rated low. For Ubuntu, the CVSS rating is shown beside the severity when they differ.
+**Severity is the distribution's own rating:** Ubuntu's priority, Debian's urgency, and the advisory severity of Red Hat, the rebuilds, Oracle, Fedora, SUSE and Amazon. They account for how the package is built and used on that distribution, so a CVE with a high generic (CVSS) score can be rated low. For Ubuntu, the CVSS rating is shown beside the severity when they differ. When Debian or Ubuntu hasn't rated a CVE (Debian's "not yet assigned"), its severity is its CVSS v3 score from [OSV](https://osv.dev), from 1.36.1; it stays unknown only when no score is published. Only CVE IDs are sent.
 
 The RPM distributions' feeds list only issues that have a fix, so findings there are never "No fix yet". Every scan also says whether the release still gets security fixes; see [Release lifecycle](./supported-distributions.md#release-lifecycle).
 

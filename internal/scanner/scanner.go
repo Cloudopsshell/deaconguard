@@ -102,10 +102,16 @@ func Scan(osRelease, dpkgStatus, rpmQuery, apkInstalled, kernel string, client *
 		if err == nil {
 			evaluation, err = advisory.EvaluateUbuntuOVAL(feed.Data, target, packages, kernel)
 		}
+		if err == nil {
+			cvssSeverities(evaluation.Findings, "UBUNTU-", true)
+		}
 	case platform.Debian:
 		feed, err = advisory.LoadDebianTracker(target, client, now)
 		if err == nil {
 			evaluation, err = advisory.EvaluateDebian(target, packages, feed.Data)
+		}
+		if err == nil {
+			cvssSeverities(evaluation.Findings, "DEBIAN-", true)
 		}
 	case platform.AmazonLinux:
 		feed, err = advisory.LoadAmazonLinux2023RSS(target, client, now)
@@ -130,7 +136,7 @@ func Scan(osRelease, dpkgStatus, rpmQuery, apkInstalled, kernel string, client *
 			evaluation, err = advisory.EvaluateAlpine(target, packages, feed.Data)
 		}
 		if err == nil {
-			alpineSeverities(evaluation.Findings)
+			cvssSeverities(evaluation.Findings, "", false)
 		}
 	case platform.Rocky, platform.Fedora:
 		evaluation, feed.Metadata, err = advisory.LoadUpdateInfo(target, packages, client, now)
@@ -271,23 +277,68 @@ func releaseLifecycle(target platform.Platform, client *http.Client, now time.Ti
 	return lifecycle.Of(target, now)
 }
 
-// alpineSeverities rates Alpine findings, which Alpine's database doesn't,
-// with each CVE's CVSS v3 score from its OSV record. Only CVE IDs are sent.
-// A CVE whose record can't be fetched stays UNKNOWN; the scan goes on.
-func alpineSeverities(findings []advisory.Finding) {
+// osvRecords fetches OSV records; tests replace it.
+var osvRecords = func(ctx context.Context, ids []string) (map[string]osv.Vulnerability, error) {
+	return osv.NewClient().Records(ctx, ids)
+}
+
+// cvssSeverities rates findings with each CVE's CVSS v3 score from its OSV
+// record. Alpine rates nothing, so all its findings are rated this way
+// (unratedOnly false), and their titles take OSV's summary. Debian and Ubuntu
+// leave many CVEs unrated ("not yet assigned"); with unratedOnly true only
+// those UNKNOWN findings are looked up, and the distribution's own rating is
+// kept wherever it gave one. Only CVE IDs are sent, each once. A CVE whose
+// record can't be fetched, or has no CVSS v3 score, stays UNKNOWN; the scan
+// goes on. A prefix ("DEBIAN-", "UBUNTU-") looks up the distribution's own
+// OSV copy of the CVE first, which carries a score for many CVEs that have no
+// plain CVE record on OSV yet; CVEs it doesn't cover are looked up plainly.
+func cvssSeverities(findings []advisory.Finding, prefix string, unratedOnly bool) {
+	seen := map[string]bool{}
 	var ids []string
 	for _, finding := range findings {
-		if strings.HasPrefix(finding.ID, "CVE-") {
-			ids = append(ids, finding.ID)
+		if !strings.HasPrefix(finding.ID, "CVE-") || seen[finding.ID] {
+			continue
 		}
+		if unratedOnly && finding.Severity != "UNKNOWN" {
+			continue
+		}
+		seen[finding.ID] = true
+		ids = append(ids, finding.ID)
 	}
 	if len(ids) == 0 {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	records, _ := osv.NewClient().Records(ctx, ids)
+	records := map[string]osv.Vulnerability{}
+	if prefix != "" {
+		prefixed := make([]string, len(ids))
+		for index, id := range ids {
+			prefixed[index] = prefix + id
+		}
+		found, _ := osvRecords(ctx, prefixed)
+		var missing []string
+		for _, id := range ids {
+			if record, ok := found[prefix+id]; ok {
+				if _, _, scored := osv.CVSS3(record); scored {
+					records[id] = record
+					continue
+				}
+			}
+			missing = append(missing, id)
+		}
+		ids = missing
+	}
+	if len(ids) > 0 {
+		plain, _ := osvRecords(ctx, ids)
+		for id, record := range plain {
+			records[id] = record
+		}
+	}
 	for index := range findings {
+		if !seen[findings[index].ID] {
+			continue
+		}
 		record, ok := records[findings[index].ID]
 		if !ok {
 			continue
@@ -297,7 +348,7 @@ func alpineSeverities(findings []advisory.Finding) {
 			findings[index].Severity = osv.SeverityOfScore(score)
 			findings[index].CVSSSeverity = findings[index].Severity
 		}
-		if summary := strings.TrimSpace(record.Summary); summary != "" {
+		if summary := strings.TrimSpace(record.Summary); summary != "" && !unratedOnly {
 			findings[index].Title = summary
 		}
 	}

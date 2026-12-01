@@ -8,6 +8,10 @@ upgrade notes.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Debian and Ubuntu severities:** Debian leaves most new CVEs unrated ("not yet assigned"), and those showed as unknown: on an nginx image, 356 of 470 vulnerabilities. They now take their CVSS v3 score from OSV, using Debian's or Ubuntu's own OSV record first and the plain CVE record after; only CVE IDs are sent, and records are kept for a day. The distribution's own rating is still used wherever it gave one. On the nginx image, unknown drops from 356 to 105; the rest have no published score yet.
+
 ## [1.36.0] - 2026-11-26
 
 ### Added
