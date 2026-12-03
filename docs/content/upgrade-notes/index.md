@@ -11,6 +11,7 @@ Releases with nothing to do say so. The last 10 minor lines (now 1.27 to 1.36) a
 
 | Release | Released | What to do |
 | --- | --- | --- |
+| [1.36.1](./v1-36/v1-36-1.md) | 2026-12-03 | Nothing to do. Upgrade the server for severities on Debian and Ubuntu CVEs those distributions haven't rated |
 | [1.36.0](./v1-36/v1-36-0.md) | 2026-11-26 | Nothing to do. Upgrade the agents on hosts with Linux 4.18 to 5.7 for live detection there; with Helm, set `agent.olderKernels` for such nodes |
 | [1.35.0](./v1-35/v1-35-0.md) | 2026-11-18 | Nothing to do. Pipelines: pin the GitHub action to `v1.35.0` for the run summary, and for a refused code scanning upload to be a warning |
 | [1.34.0](./v1-34/v1-34-0.md) | 2026-11-16 | Nothing to do. The server now asks get.deaconguard.io once a day for the newest release's number; turn that off in Settings if you don't want it |

@@ -8,9 +8,15 @@ upgrade notes.
 
 ## [Unreleased]
 
+## [1.36.1] - 2026-12-03
+
 ### Fixed
 
 - **Debian and Ubuntu severities:** Debian leaves most new CVEs unrated ("not yet assigned"), and those showed as unknown: on an nginx image, 356 of 470 vulnerabilities. They now take their CVSS v3 score from OSV, using Debian's or Ubuntu's own OSV record first and the plain CVE record after; only CVE IDs are sent, and records are kept for a day. The distribution's own rating is still used wherever it gave one. On the nginx image, unknown drops from 356 to 105; the rest have no published score yet.
+
+### Changed
+
+- **Updated libraries:** the SQLite driver, compression, the dashboard's libraries, and the release workflow's code scanning upload and SBOM tool. Nothing behaves differently.
 
 ## [1.36.0] - 2026-11-26
 
@@ -554,6 +560,7 @@ The first stable release, and the first published from this repository. DeaconGu
 - Updated excelize, the Excel report library, to a commit that fixes 15 advisories in reading workbooks (GHSA-mx22-3794-2vpv and others). DeaconGuard only writes workbooks, so none of them could be reached.
 
 [Unreleased]: https://github.com/Cloudopsshell/deaconguard/compare/v1.36.0...HEAD
+[1.36.1]: https://github.com/Cloudopsshell/deaconguard/compare/v1.36.0...v1.36.1
 [1.36.0]: https://github.com/Cloudopsshell/deaconguard/compare/v1.31.0...v1.36.0
 [1.31.0]: https://github.com/Cloudopsshell/deaconguard/compare/v1.30.0...v1.31.0
 [1.30.0]: https://github.com/Cloudopsshell/deaconguard/compare/v1.29.0...v1.30.0
