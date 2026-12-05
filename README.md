@@ -67,7 +67,7 @@ For a single machine, `deaconguard serve` gives a local dashboard without accoun
 
 ## Install
 
-Releases are published on the [Releases page](https://github.com/Cloudopsshell/deaconguard/releases). Each release has Linux and macOS archives, `.deb` and `.rpm` packages, `install.sh`, and a `checksums.txt` file with a [Sigstore signature](#verify-a-release) from the release workflow. The container image `ghcr.io/cloudopsshell/deaconguard` and the Helm chart `oci://ghcr.io/cloudopsshell/charts/deaconguard` are signed the same way. Downloads need no GitHub account.
+Releases are published on the [Releases page](https://github.com/Cloudopsshell/deaconguard/releases). Each release has Linux and macOS archives, `.deb` and `.rpm` packages, `install.sh`, and a `checksums.txt` file with a [Sigstore signature](#verify-a-release) from the release workflow. The container image `ghcr.io/cloudopsshell/deaconguard` and the Helm chart `oci://ghcr.io/cloudopsshell/charts/deaconguard` (also on [Artifact Hub](https://artifacthub.io/packages/helm/deaconguard/deaconguard)) are signed the same way. Downloads need no GitHub account.
 
 ### Install script
 
