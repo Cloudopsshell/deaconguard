@@ -19,3 +19,22 @@ keywords:
 maintainers:
   - name: CloudOpsShell
     email: hello@deaconguard.io
+# Shown on Artifact Hub (https://artifacthub.io). scripts/set-version.sh
+# stamps the image tag with the other pinned versions.
+annotations:
+  artifacthub.io/category: security
+  artifacthub.io/license: MIT
+  artifacthub.io/prerelease: "false"
+  artifacthub.io/images: |
+    - name: deaconguard
+      image: ghcr.io/cloudopsshell/deaconguard:1.36.1
+      platforms:
+        - linux/amd64
+        - linux/arm64
+  artifacthub.io/links: |
+    - name: Documentation
+      url: https://docs.deaconguard.io/installation/kubernetes
+    - name: Source
+      url: https://github.com/Cloudopsshell/deaconguard
+    - name: support
+      url: https://github.com/Cloudopsshell/deaconguard/issues

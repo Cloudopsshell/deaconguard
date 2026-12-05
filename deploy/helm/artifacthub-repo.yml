@@ -1,0 +1,12 @@
+# Artifact Hub repository metadata for the Helm chart at
+# oci://ghcr.io/cloudopsshell/charts/deaconguard. The "Artifact Hub
+# metadata" workflow pushes it to that repository with the tag
+# artifacthub.io, which is where Artifact Hub looks for it.
+#
+# repositoryID is shown on artifacthub.io after the repository is added
+# (Control Panel > Repositories > the repository's menu). With it set and
+# pushed, Artifact Hub marks DeaconGuard as a verified publisher.
+repositoryID: REPLACE-WITH-THE-ID-FROM-ARTIFACTHUB
+owners:
+  - name: CloudOpsShell
+    email: hello@deaconguard.io

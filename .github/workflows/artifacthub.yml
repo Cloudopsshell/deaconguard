@@ -1,0 +1,39 @@
+# Pushes deploy/helm/artifacthub-repo.yml next to the Helm chart, as the
+# OCI artifact ghcr.io/cloudopsshell/charts/deaconguard:artifacthub.io.
+# Run it by hand (Actions > Artifact Hub metadata > Run workflow) after
+# setting repositoryID, and again whenever the file changes.
+name: Artifact Hub metadata
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Push the metadata
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ORAS: ghcr.io/oras-project/oras:v1.2.3@sha256:63266a046d1cf5ebebb1461733ed7548148f122e0d422096e177cfa70b521cb1
+        run: |
+          if grep -q REPLACE-WITH deploy/helm/artifacthub-repo.yml; then
+            echo "::error::Set repositoryID in deploy/helm/artifacthub-repo.yml first."
+            exit 1
+          fi
+          cd deploy/helm
+          : > empty-config
+          printf '%s' "$GH_TOKEN" | docker run --rm -i -v "$PWD:/w" -w /w -e HOME=/w "$ORAS" login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker run --rm -v "$PWD:/w" -w /w -e HOME=/w "$ORAS" push \
+            ghcr.io/cloudopsshell/charts/deaconguard:artifacthub.io \
+            --config empty-config:application/vnd.cncf.artifacthub.config.v1+yaml \
+            artifacthub-repo.yml:application/vnd.cncf.artifacthub.repository-metadata.layer.v1.yaml
+          rm -rf empty-config .docker
