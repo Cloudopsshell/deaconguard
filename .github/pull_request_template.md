@@ -8,7 +8,7 @@
 
 ## Checklist
 
-- [ ] I have signed the [Contributor License Agreement](https://github.com/Cloudopsshell/deaconguard/blob/main/CLA.md) (the CLA bot asks on your first pull request)
+- [ ] I have signed the [Contributor License Agreement](https://github.com/Cloudopsshell/deaconguard/blob/main/CLA.md) (on your first pull request, reply with "I have read the CLA Document and I hereby sign the CLA"; the **CLA** check shows the steps)
 - [ ] Tests added or updated, and `make test vet` passes
 - [ ] `CHANGELOG.md` updated under `[Unreleased]` (if users would notice the change)
 - [ ] README and `docs/` updated (if behavior, commands, or setup changed), and `node scripts/check-docs.mjs` passes

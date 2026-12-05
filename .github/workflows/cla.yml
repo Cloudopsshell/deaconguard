@@ -1,55 +1,71 @@
 name: CLA
 
-# Asks each new contributor to sign the Contributor License Agreement (CLA.md)
-# by commenting on their pull request, and records the signature on the
-# cla-signatures branch of this repository. No outside service and no personal
-# token: the workflow's own GITHUB_TOKEN writes the record.
+# Checks that everyone who wrote a pull request's commits has signed the
+# Contributor License Agreement (CLA.md), and records signatures on the
+# cla-signatures branch. No outside service and no personal token: the
+# workflow's own GITHUB_TOKEN does it all, with scripts/cla.mjs from main.
 #
-# pull_request_target runs this file from main, never from the pull request, and
-# the job never checks out or runs the contributor's code, so it is safe on the
-# self-hosted runners.
+# GitHub blocks pull_request_target on public repositories by default (since
+# December 2026), so this uses two safer events:
+#   pull_request   the check itself, with a read-only token; it fails with the
+#                  steps to sign until every author has signed
+#   issue_comment  runs from main, never from the pull request: records a
+#                  signature ("I have read the CLA Document and I hereby sign
+#                  the CLA") or, for "recheck", runs the check again
+# Neither job checks out or runs the contributor's code.
 
 on:
+  pull_request:
+    types: [opened, reopened, synchronize]
   issue_comment:
     types: [created]
-  pull_request_target:
-    types: [opened, reopened, synchronize, closed]
 
 permissions:
-  actions: write
-  contents: write
-  pull-requests: write
-  statuses: write
-
-concurrency:
-  group: cla-${{ github.event.pull_request.number || github.event.issue.number }}
+  contents: read
 
 jobs:
-  cla:
+  check:
     name: CLA
-    # Only pull request events, and comments on pull requests that sign or ask for a recheck.
-    if: >-
-      github.event_name == 'pull_request_target' ||
-      (github.event.issue.pull_request &&
-       (contains(github.event.comment.body, 'recheck') ||
-        contains(github.event.comment.body, 'I hereby sign the CLA')))
+    if: github.event_name == 'pull_request'
     runs-on: [self-hosted, deaconguard]
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
-      - name: Check and record CLA signatures
-        uses: contributor-assistant/github-action@ca4a40a7d1004f18d9960b404b97e5f30a505a08 # v2.6.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: scripts/cla.mjs
+          sparse-checkout-cone-mode: false
+      - name: Check CLA signatures
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/cla.mjs check
+
+  sign:
+    name: Record CLA signature
+    if: >-
+      github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+      (contains(github.event.comment.body, 'I hereby sign the CLA') ||
+       contains(github.event.comment.body, 'recheck'))
+    runs-on: [self-hosted, deaconguard]
+    # One signature is written at a time, so two never overwrite each other.
+    concurrency:
+      group: cla-sign
+      cancel-in-progress: false
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path-to-document: https://github.com/Cloudopsshell/deaconguard/blob/main/CLA.md
-          path-to-signatures: signatures/version1/cla.json
-          branch: cla-signatures
-          allowlist: shellctl,dependabot[bot],github-actions[bot]
-          signed-commit-message: "$contributorName signed the CLA in $owner/$repo"
-          create-file-commit-message: "Start the CLA signature list"
-          custom-notsigned-prcomment: >-
-            Thank you for your pull request. Before it can be merged, please read the
-            [DeaconGuard Contributor License Agreement](https://github.com/Cloudopsshell/deaconguard/blob/main/CLA.md)
-            and sign it by replying with the sentence below. You keep the copyright in your
-            work; signing once covers all of your contributions.
-          custom-allsigned-prcomment: Everyone who contributed to this pull request has signed the CLA. Thank you.
-          lock-pullrequest-aftermerge: true
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: scripts/cla.mjs
+          sparse-checkout-cone-mode: false
+      - name: Record the signature and check again
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/cla.mjs sign
