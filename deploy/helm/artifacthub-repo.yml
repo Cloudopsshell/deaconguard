@@ -6,7 +6,7 @@
 # repositoryID is shown on artifacthub.io after the repository is added
 # (Control Panel > Repositories > the repository's menu). With it set and
 # pushed, Artifact Hub marks DeaconGuard as a verified publisher.
-repositoryID: REPLACE-WITH-THE-ID-FROM-ARTIFACTHUB
+repositoryID: 12d76a96-0797-40f9-b290-b82143f9fc67
 owners:
   - name: CloudOpsShell
     email: hello@deaconguard.io
