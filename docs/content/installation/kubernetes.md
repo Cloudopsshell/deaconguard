@@ -23,6 +23,8 @@ The chart is published as an OCI artifact, [signed](../security/verify-a-release
 oci://ghcr.io/cloudopsshell/charts/deaconguard
 ```
 
+It is also listed on [Artifact Hub](https://artifacthub.io/packages/helm/deaconguard/deaconguard), from 1.36.2.
+
 ### 1. The server
 
 ```bash

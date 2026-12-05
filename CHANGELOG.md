@@ -8,6 +8,18 @@ upgrade notes.
 
 ## [Unreleased]
 
+## [1.36.2] - 2026-12-05
+
+### Added
+
+- **Artifact Hub:** the Helm chart is listed at [artifacthub.io](https://artifacthub.io/packages/helm/deaconguard/deaconguard) as a verified publisher. The chart now has a README, plus annotations for its category, licence, image and links.
+
+### Changed
+
+- **Contributor License Agreement check:** it works with GitHub's new default block on `pull_request_target`, and no longer uses an archived third-party action. Contributors sign the same way, by replying on their pull request.
+- **Updated libraries:** the SQLite driver and the dashboard's libraries. Nothing behaves differently.
+
+
 ## [1.36.1] - 2026-12-03
 
 ### Fixed
@@ -560,6 +572,7 @@ The first stable release, and the first published from this repository. DeaconGu
 - Updated excelize, the Excel report library, to a commit that fixes 15 advisories in reading workbooks (GHSA-mx22-3794-2vpv and others). DeaconGuard only writes workbooks, so none of them could be reached.
 
 [Unreleased]: https://github.com/Cloudopsshell/deaconguard/compare/v1.36.0...HEAD
+[1.36.2]: https://github.com/Cloudopsshell/deaconguard/compare/v1.36.1...v1.36.2
 [1.36.1]: https://github.com/Cloudopsshell/deaconguard/compare/v1.36.0...v1.36.1
 [1.36.0]: https://github.com/Cloudopsshell/deaconguard/compare/v1.31.0...v1.36.0
 [1.31.0]: https://github.com/Cloudopsshell/deaconguard/compare/v1.30.0...v1.31.0
