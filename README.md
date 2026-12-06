@@ -8,6 +8,8 @@
 
 **Find what's vulnerable, misconfigured or compromised.** Across your Linux servers, Kubernetes clusters and container images, from one dashboard you host.
 
+If DeaconGuard is useful to you, a ⭐ on GitHub helps others find it.
+
 **Quick start** on a Linux server with systemd (Ubuntu, Debian, RHEL and friends):
 
 1. Install, as root: `curl -fsSL https://get.deaconguard.io | sudo sh -` (it asks for the first dashboard account).
