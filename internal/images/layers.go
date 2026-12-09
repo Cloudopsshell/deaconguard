@@ -18,6 +18,7 @@ import (
 	"deaconguard/internal/containers"
 	"deaconguard/internal/gobinary"
 	"deaconguard/internal/libraries"
+	"deaconguard/internal/secrets"
 )
 
 // Limits for one image.
@@ -25,6 +26,8 @@ const (
 	maxLayerBytes = 8 << 30
 	maxFileBytes  = 128 << 20
 	maxFiles      = 20000
+	// maxSecretBytes bounds the text read for secrets in one layer.
+	maxSecretBytes = 512 << 20
 )
 
 // layerFiles is what one layer holds of the files DeaconGuard reads, and
@@ -35,6 +38,16 @@ type layerFiles struct {
 	Deleted []string          `json:"deleted"`
 	Opaque  []string          `json:"opaque"`
 	Skipped int               `json:"skipped,omitempty"`
+	// Secrets are the passwords, keys and tokens in the layer's files,
+	// masked (1.37.0 and later). A secret stays in the image even when a
+	// later layer deletes its file.
+	Secrets []secrets.Finding `json:"secrets,omitempty"`
+	// SecretFiles counts the files read for secrets; SecretsLeftOut the
+	// findings past secrets.MaxFindings and SecretBytesOver the files left
+	// out once maxSecretBytes was read.
+	SecretFiles     int `json:"secret_files,omitempty"`
+	SecretsLeftOut  int `json:"secrets_left_out,omitempty"`
+	SecretBytesOver int `json:"secret_bytes_over,omitempty"`
 }
 
 // wantedFile reports whether a path in an image is read, and at most how
@@ -79,6 +92,8 @@ func readLayer(ctx context.Context, stream io.Reader, mediaType string) (layerFi
 		reader = zr
 	}
 	layer := layerFiles{Files: map[string][]byte{}, Links: map[string]string{}}
+	var found secrets.Collector
+	secretBytes := 0
 	archive := tar.NewReader(io.LimitReader(reader, maxLayerBytes))
 	for {
 		if err := ctx.Err(); err != nil {
@@ -105,10 +120,32 @@ func readLayer(ctx context.Context, stream io.Reader, mediaType string) (layerFi
 		}
 		wanted, limit := wantedFile(name)
 		if !wanted {
+			program := header.Typeflag == tar.TypeReg && header.Mode&0o111 != 0 && header.Size >= 1024 &&
+				header.Size <= gobinary.MaxProgramBytes && len(layer.Files) < maxFiles
+			// A small text file: read it for secrets. A program among them
+			// is still checked for Go build information below.
+			if header.Typeflag == tar.TypeReg && secrets.Wanted(name, header.Size) {
+				if secretBytes+int(header.Size) > maxSecretBytes {
+					layer.SecretBytesOver++
+				} else {
+					data, err := io.ReadAll(io.LimitReader(archive, header.Size))
+					if err != nil {
+						return layer, fmt.Errorf("read %s: %w", name, err)
+					}
+					secretBytes += len(data)
+					if program && len(data) >= 4 && gobinary.Executable(data[:4]) {
+						if info, err := gobinary.Read(bytes.NewReader(data), int64(len(data))); err == nil {
+							layer.Files[name] = info.Record()
+						}
+						continue
+					}
+					found.Add(name, data, 0)
+					continue
+				}
+			}
 			// A program passing by: if it's Go, keep its build information,
 			// a small record, in place of the program.
-			if header.Typeflag == tar.TypeReg && header.Mode&0o111 != 0 && header.Size >= 1024 &&
-				header.Size <= gobinary.MaxProgramBytes && len(layer.Files) < maxFiles {
+			if program {
 				if record := readGoProgram(archive, header.Size); record != nil {
 					layer.Files[name] = record
 				}
@@ -134,8 +171,12 @@ func readLayer(ctx context.Context, stream io.Reader, mediaType string) (layerFi
 				return layer, fmt.Errorf("read %s: %w", name, err)
 			}
 			layer.Files[name] = data
+			if secrets.Wanted(name, int64(len(data))) {
+				found.Add(name, data, 0)
+			}
 		}
 	}
+	layer.Secrets, layer.SecretFiles, layer.SecretsLeftOut = found.Findings, found.Files, found.Dropped
 	// Read the rest of the stream, so the digest can be checked (see
 	// verified.Verify); errors here show again there.
 	io.Copy(io.Discard, reader)
@@ -161,6 +202,13 @@ func readGoProgram(r io.Reader, size int64) []byte {
 type fileSystem struct {
 	files map[string][]byte
 	links map[string]string
+	// layers counts the layers applied; secrets are theirs, each with its
+	// layer, and secretNotes say what wasn't read for them.
+	layers         int
+	secrets        []secrets.Finding
+	secretFiles    int
+	secretsLeftOut int
+	secretBytes    int
 }
 
 func newFileSystem() *fileSystem {
@@ -169,6 +217,33 @@ func newFileSystem() *fileSystem {
 
 // apply adds a layer on top.
 func (fs *fileSystem) apply(layer layerFiles) {
+	// A later layer that deletes a secret's file, or empties its folder,
+	// leaves the secret in the earlier layer.
+	for index := range fs.secrets {
+		name := fs.secrets[index].Path
+		for _, deleted := range layer.Deleted {
+			if name == deleted || strings.HasPrefix(name, deleted+"/") {
+				fs.secrets[index].Deleted = true
+			}
+		}
+		for _, dir := range layer.Opaque {
+			if strings.HasPrefix(name, strings.TrimSuffix(dir, "/")+"/") {
+				fs.secrets[index].Deleted = true
+			}
+		}
+	}
+	fs.layers++
+	for _, f := range layer.Secrets {
+		if len(fs.secrets) >= secrets.MaxFindings {
+			fs.secretsLeftOut++
+			continue
+		}
+		f.Layer = fs.layers
+		fs.secrets = append(fs.secrets, f)
+	}
+	fs.secretFiles += layer.SecretFiles
+	fs.secretsLeftOut += layer.SecretsLeftOut
+	fs.secretBytes += layer.SecretBytesOver
 	for _, dir := range layer.Opaque {
 		fs.removeUnder(dir)
 	}
@@ -198,6 +273,19 @@ func (fs *fileSystem) removeUnder(dir string) {
 		if strings.HasPrefix(name, prefix) {
 			delete(fs.links, name)
 		}
+	}
+}
+
+// addSecrets puts what the layers held of secrets in the inventory.
+func (fs *fileSystem) addSecrets(inventory *containers.Inventory) {
+	secrets.Sort(fs.secrets)
+	inventory.Secrets = fs.secrets
+	inventory.SecretFiles = fs.secretFiles
+	if fs.secretsLeftOut > 0 {
+		inventory.Notes = append(inventory.Notes, fmt.Sprintf("Only the first %d secrets are listed; %d more were found.", secrets.MaxFindings, fs.secretsLeftOut))
+	}
+	if fs.secretBytes > 0 {
+		inventory.Notes = append(inventory.Notes, fmt.Sprintf("%d files weren't read for secrets: a layer had more than 512 MB of text.", fs.secretBytes))
 	}
 }
 

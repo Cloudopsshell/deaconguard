@@ -8,7 +8,7 @@ export type ScanStatus =
   | "failed"
   | "needs_sudo";
 
-export type CheckId = "packages" | "libraries" | "containers" | "integrity" | "malware" | "config" | "changes" | "paths" | "hardening" | "antivirus" | "yara" | "kubernetes";
+export type CheckId = "packages" | "libraries" | "containers" | "integrity" | "malware" | "config" | "changes" | "paths" | "secrets" | "hardening" | "antivirus" | "yara" | "kubernetes";
 export type CheckStatus = "completed" | "partial" | "skipped" | "failed";
 
 export interface SeverityCounts {
@@ -993,6 +993,8 @@ export interface ContainerResult {
   exploited: number;
   fixable: number;
   findings?: CheckFinding[];
+  /** Passwords, keys and tokens left in an image's files, masked, worst first (1.37.0 and later). */
+  secrets?: CheckFinding[];
   notes?: string[];
   error?: string;
 }

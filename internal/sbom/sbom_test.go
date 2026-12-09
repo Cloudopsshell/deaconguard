@@ -14,8 +14,8 @@ func report(manager, distro, version string, packages []map[string]any) map[stri
 		"installed_packages": packages,
 		"check_results": map[string]any{"libraries": map[string]any{"libraries": map[string]any{"libraries": []any{
 			map[string]any{"ecosystem": "npm", "name": "@babel/core", "version": "7.22.0"},
-			map[string]any{"ecosystem": "npm", "name": "lodash", "version": "4.17.20"},
-			map[string]any{"ecosystem": "PyPI", "name": "requests", "version": "2.25.1"},
+			map[string]any{"ecosystem": "npm", "name": "lodash", "version": "4.17.20", "license": "MIT"},
+			map[string]any{"ecosystem": "PyPI", "name": "requests", "version": "2.25.1", "license": "Apache-2.0 OR MIT"},
 			map[string]any{"ecosystem": "Go", "name": "github.com/gin-gonic/gin", "version": "v1.7.0"},
 			map[string]any{"ecosystem": "Packagist", "name": "guzzlehttp/guzzle", "version": "7.4.0"},
 			map[string]any{"ecosystem": "RubyGems", "name": "rack", "version": "2.2.3"},
@@ -124,5 +124,25 @@ func TestNoInventory(t *testing.T) {
 	}
 	if _, _, err := Build(map[string]any{}, "xml"); err == nil {
 		t.Error("unknown format accepted")
+	}
+}
+
+func TestLicenses(t *testing.T) {
+	out, _, err := Build(report("deb", "debian", "12", nil), CycloneDX)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(out)
+	for _, want := range []string{`"id": "MIT"`, `"expression": "Apache-2.0 OR MIT"`, `"value": "permissive"`} {
+		if !strings.Contains(text, want) {
+			t.Errorf("CycloneDX has no %s", want)
+		}
+	}
+	out, _, err = Build(report("deb", "debian", "12", nil), SPDX)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(out), `"licenseDeclared": "MIT"`) || !strings.Contains(string(out), `"licenseDeclared": "Apache-2.0 OR MIT"`) {
+		t.Error("SPDX doesn't declare the licences")
 	}
 }

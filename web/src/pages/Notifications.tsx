@@ -44,8 +44,8 @@ const eventMeta: Record<NotificationEvent, { label: string; detail: string }> = 
     detail: "A host has new ports open, accounts, administrators, sudoers rules, SSH keys, services or scheduled jobs since its previous scan",
   },
   paths: {
-    label: "Attack paths",
-    detail: "A host has a new high or critical way for an account to become root, or a secret other accounts can newly read, such as a private key",
+    label: "Attack paths and secrets",
+    detail: "A host has a new high or critical way for an account to become root, a secret other accounts can newly read, such as a private key, or a new password, key or token left in a file",
   },
   runtime: {
     label: "Runtime alerts",

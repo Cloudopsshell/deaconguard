@@ -8,6 +8,21 @@ upgrade notes.
 
 ## [Unreleased]
 
+## [1.37.0] - 2026-12-09
+
+### Added
+
+- **Secrets in files.** DeaconGuard looks for passwords, private keys and tokens left where they shouldn't be: AWS, Google Cloud, Azure, GitHub, GitLab, Slack, Stripe, npm, PyPI, Docker Hub, SendGrid, OpenAI, Anthropic, Hugging Face and DigitalOcean tokens, private keys, passwords in database URLs and in `.env` files (21 rules, `DG-SEC-001` to `DG-SEC-021`). Only the kind, the file and line, and a few characters are reported, never the secret. It looks in three places:
+  - **Images:** every image scan reads the text files of every layer, so a secret is found even when a later layer deletes its file; the finding names the layer. `image scan` lists them and counts them for `--fail-on`; `--skip-secrets` leaves them out. The dashboard's image page has a **Secrets in the image's files** section.
+  - **Servers:** the new **Secrets in files** check (`secrets`, agent 1.37.0) reads configuration, scripts, web sites and shell history in `/etc`, home folders, `/opt`, `/srv`, `/var/www`, `/usr/local` and `/app`, leaving places keys belong, such as `~/.ssh`, to the attack path check. New secrets send the **Attack paths and secrets** notification.
+  - **Project folders:** `deaconguard secrets scan PATH...`, and `scan: secrets` in the GitHub action, with `--fail-on`, `--skip` and SARIF, JUnit and JSON reports. `deaconguard:ignore` on a line skips it.
+- **Licences of libraries.** The library check reads the licence each npm, Python and PHP library declares, turns names into SPDX IDs, and sorts them from permissive to not open source. SBOMs carry them (CycloneDX and SPDX). `image scan` shows a **Library licences** line and the libraries under strong or network copyleft or a licence that isn't open source; `--fail-on-license strong-copyleft` (or `weak-copyleft`, `network-copyleft`, `not-open-source`) stops a build on them.
+- **Packages bundled inside others.** The library check, running containers and image scans read npm's own dependencies (`lib/node_modules/npm/node_modules`) and the packages pip and setuptools carry (`pip/_vendor/vendor.txt`, `setuptools/_vendor`). On the official `python` and `node` images, that finds the vulnerable `urllib3`, `setuptools`, `msgpack`, `undici`, `glob`, `brace-expansion` and others that were missed before.
+
+### Changed
+
+- **The layer cache is read again once.** Layers cached by an earlier release don't hold secrets or bundled packages, so the first scan of each image after upgrading reads its layers again, as a first scan does.
+
 ## [1.36.2] - 2026-12-05
 
 ### Added

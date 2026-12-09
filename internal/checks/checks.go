@@ -91,6 +91,10 @@ var definitions = []Definition{
 		Description: "Looks for the ways an account could become root (sudo rules, the docker group, files root runs that others can change, setuid programs, root's PATH) and for private keys, cloud credentials and .env files other accounts can read. Reads permissions only, never a secret's contents. Takes a few seconds.",
 	},
 	{
+		ID: Secrets, Name: "Secrets in files", Sudo: "recommended",
+		Description: "Looks for passwords, private keys and tokens (AWS, Google Cloud, Azure, GitHub, GitLab, Stripe and more) left in configuration, scripts, web sites and shell history. Places keys belong, such as ~/.ssh, are left to the attack path check. Only the kind, the file and line, and a few characters leave the machine, never the secret.",
+	},
+	{
 		ID: Antivirus, Name: "Antivirus scan", Sudo: "recommended",
 		Description: "Scans temporary, home, and application directories for malware. Basic runs ClamAV, which the install script sets up; Advanced adds YARA rules.",
 		Warning:     "ClamAV loads its signatures on the host, using about 1 GB of memory, and can take several minutes.",
@@ -392,6 +396,8 @@ func Run(id string, executor *Executor, target platform.Platform, now time.Time,
 		result = runChanges(executor)
 	case Paths:
 		result = runPaths(executor)
+	case Secrets:
+		result = runSecrets(executor)
 	case Antivirus:
 		result = runAntivirus(executor, now, inputs)
 	case YARA:

@@ -22,6 +22,7 @@ module.exports = {
       label: 'Upgrade notes',
       link: { type: 'doc', id: 'upgrade-notes/index' },
       items: [
+        { type: 'category', label: '1.37', collapsed: true, items: ['upgrade-notes/v1-37/v1-37-0'] },
         { type: 'category', label: '1.36', collapsed: true, items: ['upgrade-notes/v1-36/v1-36-2', 'upgrade-notes/v1-36/v1-36-1', 'upgrade-notes/v1-36/v1-36-0'] },
         { type: 'category', label: '1.35', collapsed: true, items: ['upgrade-notes/v1-35/v1-35-0'] },
         { type: 'category', label: '1.34', collapsed: true, items: ['upgrade-notes/v1-34/v1-34-0'] },
@@ -31,14 +32,13 @@ module.exports = {
         { type: 'category', label: '1.30', collapsed: true, items: ['upgrade-notes/v1-30/v1-30-0'] },
         { type: 'category', label: '1.29', collapsed: true, items: ['upgrade-notes/v1-29/v1-29-0'] },
         { type: 'category', label: '1.28', collapsed: true, items: ['upgrade-notes/v1-28/v1-28-0'] },
-        { type: 'category', label: '1.27', collapsed: true, items: ['upgrade-notes/v1-27/v1-27-0'] },
       ],
     },
     {
       type: 'category',
       label: 'Using DeaconGuard',
       collapsed: false,
-      items: ['usage/server', 'usage/agents', 'usage/vulnerabilities', 'usage/libraries-and-sbom', 'usage/containers', 'usage/images', 'usage/ci-cd', 'usage/config-checks', 'usage/host-changes', 'usage/attack-paths', 'usage/live-detection', 'usage/kubernetes', 'usage/network', 'usage/audits', 'usage/compliance', 'usage/policies', 'usage/reports', 'usage/notifications', 'usage/accounts', 'usage/single-sign-on', 'usage/local-mode', 'usage/dashboard', 'usage/backup-and-restore'],
+      items: ['usage/server', 'usage/agents', 'usage/vulnerabilities', 'usage/libraries-and-sbom', 'usage/containers', 'usage/images', 'usage/ci-cd', 'usage/config-checks', 'usage/host-changes', 'usage/attack-paths', 'usage/secrets', 'usage/live-detection', 'usage/kubernetes', 'usage/network', 'usage/audits', 'usage/compliance', 'usage/policies', 'usage/reports', 'usage/notifications', 'usage/accounts', 'usage/single-sign-on', 'usage/local-mode', 'usage/dashboard', 'usage/backup-and-restore'],
     },
     'checks',
     'supported-distributions',

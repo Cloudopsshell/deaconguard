@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"deaconguard/internal/gobinary"
+	"deaconguard/internal/licenses"
 )
 
 // Ecosystems, named as OSV names them.
@@ -31,6 +32,11 @@ type Library struct {
 	Name      string   `json:"name"`
 	Version   string   `json:"version"`
 	Paths     []string `json:"paths"`
+	// License is the licence the package declares, as an SPDX expression
+	// where it gives one, such as "MIT" or "Apache-2.0 OR MIT" (1.37.0 and
+	// later). Empty when the files read don't say: yarn, pnpm, Ruby, Rust
+	// and Go list no licences.
+	License string `json:"license,omitempty"`
 }
 
 // Limits keep a machine with very many projects from producing an unbounded
@@ -61,9 +67,10 @@ const CollectCommand = `find / /home /opt /srv /usr/local /var/www /root -xdev `
 	`-o -path /var/lib/docker -o -path /var/lib/containerd -o -path /var/lib/containers -o -path /var/lib/kubelet ` +
 	`-o -path /var/lib/rancher/k3s/agent/containerd -o -path /var/lib/rancher/rke2/agent/containerd -o -path /var/snap/docker ` +
 	`-o -path '*/.local/share/containers' ` +
-	`-o -name .git -o -path '*/node_modules/*/node_modules' \) -prune -o -type f ` +
+	`-o -name .git -o \( -path '*/node_modules/*/node_modules' ! -path '*/lib/node_modules/*' \) \) -prune -o -type f ` +
 	`\( -name package-lock.json -o -name npm-shrinkwrap.json -o -name yarn.lock -o -name pnpm-lock.yaml ` +
 	`-o -name requirements.txt -o -name poetry.lock -o -name Pipfile.lock -o -path '*-packages/*.dist-info/METADATA' -o -path '*-packages/*.egg-info/PKG-INFO' ` +
+	`-o -path '*-packages/*/_vendor/vendor.txt' -o -path '*-packages/*/_vendor/*.dist-info/METADATA' ` +
 	`-o -path '*/lib/node_modules/*/package.json' -o -name go.mod -o -name Gemfile.lock -o -name Cargo.lock -o -name composer.lock \) ` +
 	`-size -4097k -print 2>/dev/null | awk '!seen[$0]++' | head -n 5000 | ` +
 	`while IFS= read -r file; do printf '\036%s\n' "$file"; head -c 4194304 -- "$file" 2>/dev/null; printf '\n'; done`
@@ -87,8 +94,26 @@ type Result struct {
 type key struct{ ecosystem, name, version string }
 
 type collector struct {
-	found map[key]map[string]bool
-	notes []string
+	found    map[key]map[string]bool
+	licenses map[key]string
+	notes    []string
+}
+
+// addLicensed adds a library with the licence its files declare.
+func (c *collector) addLicensed(ecosystem, name, version, path, license string) {
+	c.add(ecosystem, name, version, path)
+	license = licenses.Normalize(license)
+	if license == "" {
+		return
+	}
+	name, version = strings.TrimSpace(name), strings.TrimSpace(version)
+	if ecosystem == PyPI {
+		name = normalizePythonName(name)
+	}
+	k := key{ecosystem, name, version}
+	if c.found[k] != nil && c.licenses[k] == "" {
+		c.licenses[k] = license
+	}
 }
 
 func (c *collector) add(ecosystem, name, version, path string) {
@@ -111,7 +136,7 @@ func (c *collector) add(ecosystem, name, version, path string) {
 
 // Parse reads CollectCommand's output.
 func Parse(output []byte) Result {
-	c := &collector{found: make(map[key]map[string]bool)}
+	c := &collector{found: make(map[key]map[string]bool), licenses: make(map[key]string)}
 	files := 0
 	for _, record := range bytes.Split(output, []byte{recordStart}) {
 		newline := bytes.IndexByte(record, '\n')
@@ -127,7 +152,7 @@ func Parse(output []byte) Result {
 	}
 	result := Result{Files: files, Notes: c.notes}
 	for k, paths := range c.found {
-		library := Library{Ecosystem: k.ecosystem, Name: k.name, Version: k.version}
+		library := Library{Ecosystem: k.ecosystem, Name: k.name, Version: k.version, License: c.licenses[k]}
 		for path := range paths {
 			library.Paths = append(library.Paths, path)
 		}
@@ -167,7 +192,14 @@ func parseFile(c *collector, path string, contents []byte) error {
 	case base == "pnpm-lock.yaml":
 		return parsePNPMLock(c, path, contents)
 	case base == "package.json":
+		if !InstalledNPMManifest(path) {
+			return nil
+		}
 		return parseInstalledNPM(c, path, contents)
+	case base == "vendor.txt":
+		// The packages pip carries in pip/_vendor, pinned as in a
+		// requirements file.
+		return parseRequirements(c, path, contents)
 	case base == "METADATA" || base == "PKG-INFO":
 		return parsePythonMetadata(c, path, contents)
 	case base == "requirements.txt":
@@ -184,6 +216,36 @@ func parseFile(c *collector, path string, contents []byte) error {
 		return parseComposerLock(c, path, contents)
 	}
 	return nil
+}
+
+// InstalledNPMManifest reports whether path is the package.json of an
+// installed npm package: one installed globally (lib/node_modules/name, or
+// @scope/name), or a package bundled inside one, such as npm's own
+// lib/node_modules/npm/node_modules/glob, up to four levels down. A
+// project's node_modules isn't read: its lock file lists it.
+func InstalledNPMManifest(path string) bool {
+	_, rest, found := strings.Cut(path, "/lib/node_modules/")
+	if !found {
+		return false
+	}
+	rest, found = strings.CutSuffix(rest, "/package.json")
+	if !found {
+		return false
+	}
+	parts := strings.Split(rest, "/node_modules/")
+	if len(parts) > 5 {
+		return false
+	}
+	for _, part := range parts {
+		segments := strings.Split(part, "/")
+		switch {
+		case len(segments) == 1 && segments[0] != "" && !strings.HasPrefix(segments[0], "@") && segments[0] != "node_modules":
+		case len(segments) == 2 && strings.HasPrefix(segments[0], "@") && len(segments[0]) > 1 && segments[1] != "":
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 // normalizePythonName follows PEP 503: lower case, runs of -, _ and . as one -.

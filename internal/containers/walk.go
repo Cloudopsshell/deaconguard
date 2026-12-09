@@ -31,11 +31,17 @@ var skipped = map[string]bool{
 // SkippedDir reports whether the library walk leaves out the directory name
 // in dir: kernel and device file systems, the distribution's own library
 // folders, .git, and a project's node_modules, which its lock file lists.
-// Only the global lib/node_modules (packages installed with npm -g) is walked.
+// Only the global lib/node_modules (packages installed with npm -g) is
+// walked, with the packages bundled inside them, such as npm's own.
 func SkippedDir(dir, name string) bool {
 	path := strings.TrimSuffix(dir, "/") + "/" + name
-	return skipped[path] || name == ".git" || (name == "node_modules" && !strings.HasSuffix(dir, "/lib")) ||
-		strings.Contains(dir, "/node_modules/") && name == "node_modules"
+	if skipped[path] || name == ".git" {
+		return true
+	}
+	if name != "node_modules" {
+		return false
+	}
+	return !strings.HasSuffix(dir, "/lib") && !strings.Contains(dir, "/lib/node_modules/")
 }
 
 // walkLibraries finds the application libraries in a container, with the
@@ -125,18 +131,19 @@ func wanted(path, name string) bool {
 	grandparent := parent[:max(strings.LastIndex(parent, "/"), 0)]
 	switch name {
 	case "METADATA":
-		return strings.HasSuffix(parent, ".dist-info") && strings.HasSuffix(grandparent, "-packages")
+		// An installed package, or one vendored inside another, such as
+		// setuptools/_vendor/jaraco.text-4.0.0.dist-info.
+		return strings.HasSuffix(parent, ".dist-info") && (strings.HasSuffix(grandparent, "-packages") ||
+			strings.HasSuffix(grandparent, "/_vendor") && strings.Contains(grandparent, "-packages/"))
+	case "vendor.txt":
+		// pip's list of the packages it carries, pip/_vendor/vendor.txt.
+		return strings.HasSuffix(parent, "/_vendor") && strings.Contains(parent, "-packages/")
 	case "PKG-INFO":
 		return strings.HasSuffix(parent, ".egg-info") && strings.HasSuffix(grandparent, "-packages")
 	case "package.json":
-		// A globally installed npm package: lib/node_modules/name or
-		// lib/node_modules/@scope/name.
-		_, rest, found := strings.Cut(path, "/lib/node_modules/")
-		if !found || strings.Contains(rest, "node_modules") {
-			return false
-		}
-		segments := strings.Count(rest, "/")
-		return segments == 1 || (segments == 2 && strings.HasPrefix(rest, "@"))
+		// A globally installed npm package, lib/node_modules/name or
+		// @scope/name, or one bundled inside it.
+		return libraries.InstalledNPMManifest(path)
 	}
 	return false
 }
@@ -149,8 +156,7 @@ func LibraryFile(path string) bool {
 	dir := ""
 	for _, part := range parts[:len(parts)-1] {
 		next := dir + "/" + part
-		if skipped[next] || part == ".git" || (part == "node_modules" && !strings.HasSuffix(dir, "/lib")) ||
-			(part == "node_modules" && strings.Contains(dir, "/node_modules/")) {
+		if SkippedDir(dir, part) {
 			return false
 		}
 		dir = next

@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"deaconguard/internal/licenses"
 )
 
 // package-lock.json and npm-shrinkwrap.json: lockfileVersion 2 and 3 list
@@ -18,9 +20,10 @@ import (
 func parseNPMLock(c *collector, path string, contents []byte) error {
 	var lock struct {
 		Packages map[string]struct {
-			Name    string `json:"name"`
-			Version string `json:"version"`
-			Link    bool   `json:"link"`
+			Name    string          `json:"name"`
+			Version string          `json:"version"`
+			Link    bool            `json:"link"`
+			License json.RawMessage `json:"license"`
 		} `json:"packages"`
 		Dependencies map[string]npmV1Dependency `json:"dependencies"`
 	}
@@ -39,7 +42,7 @@ func parseNPMLock(c *collector, path string, contents []byte) error {
 			if name == "" || isNonRegistryVersion(entry.Version) {
 				continue
 			}
-			c.add(NPM, name, entry.Version, path)
+			c.addLicensed(NPM, name, entry.Version, path, npmLicense(entry.License))
 		}
 		return nil
 	}
@@ -59,6 +62,22 @@ func parseNPMLock(c *collector, path string, contents []byte) error {
 type npmV1Dependency struct {
 	Version      string                     `json:"version"`
 	Dependencies map[string]npmV1Dependency `json:"dependencies"`
+}
+
+// npmLicense reads package.json's "license": an SPDX expression, or in old
+// packages {"type": "MIT"}.
+func npmLicense(raw json.RawMessage) string {
+	var text string
+	if json.Unmarshal(raw, &text) == nil {
+		return text
+	}
+	var object struct {
+		Type string `json:"type"`
+	}
+	if json.Unmarshal(raw, &object) == nil {
+		return object.Type
+	}
+	return ""
 }
 
 // isNonRegistryVersion is true for dependencies from git, a file or a URL,
@@ -159,21 +178,26 @@ func parsePNPMLock(c *collector, path string, contents []byte) error {
 // A globally installed npm package: lib/node_modules/<name>/package.json.
 func parseInstalledNPM(c *collector, path string, contents []byte) error {
 	var manifest struct {
-		Name    string `json:"name"`
-		Version string `json:"version"`
+		Name    string          `json:"name"`
+		Version string          `json:"version"`
+		License json.RawMessage `json:"license"`
 	}
 	if err := json.Unmarshal(contents, &manifest); err != nil {
 		return fmt.Errorf("not a valid package.json: %w", err)
 	}
-	c.add(NPM, manifest.Name, manifest.Version, path)
+	c.addLicensed(NPM, manifest.Name, manifest.Version, path, npmLicense(manifest.License))
 	return nil
 }
 
 // An installed Python package: site-packages/<name>.dist-info/METADATA, or
 // PKG-INFO in an .egg-info folder; both start with the same headers.
+//
+// The licence is License-Expression (newer packages), else a short
+// License header, else the first "License ::" classifier.
 func parsePythonMetadata(c *collector, path string, contents []byte) error {
-	var name, version string
+	var name, version, expression, header, classifier string
 	scanner := bufio.NewScanner(bytes.NewReader(contents))
+	scanner.Buffer(make([]byte, 64<<10), 1<<20)
 	for scanner.Scan() {
 		line := scanner.Text()
 		if line == "" {
@@ -183,12 +207,25 @@ func parsePythonMetadata(c *collector, path string, contents []byte) error {
 			name = value
 		} else if value, ok := strings.CutPrefix(line, "Version:"); ok {
 			version = value
+		} else if value, ok := strings.CutPrefix(line, "License-Expression:"); ok {
+			expression = strings.TrimSpace(value)
+		} else if value, ok := strings.CutPrefix(line, "License:"); ok && header == "" {
+			header = strings.TrimSpace(value)
+		} else if value, ok := strings.CutPrefix(line, "Classifier: License ::"); ok && classifier == "" {
+			classifier = licenses.FromClassifier(value)
 		}
 	}
 	if name == "" || version == "" {
 		return errors.New("no Name and Version in the package metadata")
 	}
-	c.add(PyPI, name, version, path)
+	license := expression
+	if license == "" && len(header) <= 64 && licenses.Normalize(header) != "" {
+		license = header
+	}
+	if license == "" {
+		license = classifier
+	}
+	c.addLicensed(PyPI, name, version, path, license)
 	return nil
 }
 
@@ -363,7 +400,7 @@ func parseComposerLock(c *collector, path string, contents []byte) error {
 		if strings.HasPrefix(entry.Version, "dev-") {
 			continue
 		}
-		c.add(Packagist, entry.Name, strings.TrimPrefix(entry.Version, "v"), path)
+		c.addLicensed(Packagist, entry.Name, strings.TrimPrefix(entry.Version, "v"), path, strings.Join(entry.License, " OR "))
 	}
 	return nil
 }
@@ -371,4 +408,6 @@ func parseComposerLock(c *collector, path string, contents []byte) error {
 type composerPackage struct {
 	Name    string `json:"name"`
 	Version string `json:"version"`
+	// License lists the licences; Composer means any one of them.
+	License []string `json:"license"`
 }

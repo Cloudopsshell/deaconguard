@@ -19,6 +19,8 @@ The check is a scan's **Attack paths** box, in the scan dialog and in each [sche
 deaconguard scan HOST_ID --checks packages,paths
 ```
 
+This check reads names and permissions only. To find secrets left **inside** files, such as a token in a script or shell history, run the [Secrets in files](./secrets.md) check (1.37.0 and later) as well.
+
 ## What is reported
 
 Each finding is on the scan's **Attack paths** tab. The **Paths** card lists each one as a chain, such as `deploy > docker group > root` or `every account > reads /home/deploy/.ssh/id_rsa > logs in where deploy's key is trusted`, and the findings table below it says what to do.

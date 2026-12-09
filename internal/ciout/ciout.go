@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"deaconguard/internal/buildinfo"
+	"deaconguard/internal/checks"
 	"deaconguard/internal/scan"
 )
 
@@ -196,6 +197,23 @@ func ImageItems(image string, vulnerabilities []scan.Vulnerability) []Item {
 			Help: title + ". " + v.Detail, HelpURI: "https://osv.dev/vulnerability/" + v.Rule,
 			URI: uri, Line: 1, Group: image,
 			Properties: map[string]any{"fixable": v.Fixable, "knownExploited": v.Exploited},
+		})
+	}
+	return items
+}
+
+// SecretItems are the secrets found in an image's files, as items: what and
+// where in the title, what to do in the detail, the masked value besides.
+func SecretItems(image string, found []checks.Finding) []Item {
+	uri := strings.NewReplacer(":", "-", "@", "-", " ", "-").Replace(strings.TrimLeft(image, "/"))
+	items := make([]Item, 0, len(found))
+	for _, f := range found {
+		title := strings.TrimPrefix(f.Title, image+": ")
+		items = append(items, Item{
+			Rule: f.Rule, Severity: f.Severity, Title: fmt.Sprintf("%s in %s", title, image), Detail: f.Detail,
+			Help: f.Summary + ". " + f.Detail, HelpURI: "https://docs.deaconguard.io/usage/secrets#rules",
+			URI: uri, Line: 1, Group: image,
+			Properties: map[string]any{"secret": f.Evidence, "file": f.Package},
 		})
 	}
 	return items

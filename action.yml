@@ -1,5 +1,5 @@
 name: DeaconGuard scan
-description: Check a container image, or Dockerfiles and Kubernetes manifests, for vulnerabilities and risky settings, without running anything.
+description: Check a container image, Dockerfiles and Kubernetes manifests, or a project's files for vulnerabilities, risky settings and leaked secrets, without running anything.
 author: CloudOpsShell
 branding:
   icon: shield
@@ -7,10 +7,10 @@ branding:
 
 inputs:
   scan:
-    description: "image: check an image (in a registry, a docker save archive, an OCI layout or a folder). config: check Dockerfiles and Kubernetes manifests."
+    description: "image: check an image (in a registry, a docker save archive, an OCI layout or a folder). config: check Dockerfiles and Kubernetes manifests. secrets: look for passwords, keys and tokens in the files and folders given as target."
     default: image
   target:
-    description: "The image (nginx:1.27, ghcr.io/acme/shop:4.2, shop.tar, oci:layout, dir:.), or for config the files and folders to check, separated by spaces."
+    description: "The image (nginx:1.27, ghcr.io/acme/shop:4.2, shop.tar, oci:layout, dir:.), or for config and secrets the files and folders to check, separated by spaces."
     required: true
   fail-on:
     description: "Fail the step at or above this severity: critical, high, medium or low. Empty only reports."
@@ -22,7 +22,7 @@ inputs:
     description: "image: the platform of a multi-platform image, such as linux/arm64. Default: the runner's."
     default: ""
   skip:
-    description: "config: rules to leave out, such as DG-DF-011,DG-K8S-013."
+    description: "config and secrets: rules to leave out, such as DG-DF-011,DG-K8S-013 or DG-SEC-021."
     default: ""
   format:
     description: "The report: sarif, junit, json, cyclonedx or spdx (cyclonedx and spdx for images only)."
@@ -124,13 +124,13 @@ runs:
           [ "$IGNORE_UNFIXED" = "true" ] && args+=(--ignore-unfixed)
           [ -n "$PLATFORM" ] && args+=(--platform "$PLATFORM")
           ;;
-        config)
+        config|secrets)
           read -r -a targets <<< "$TARGET"
-          args=(config scan "${targets[@]}")
+          args=("$SCAN" scan "${targets[@]}")
           [ -n "$SKIP" ] && args+=(--skip "$SKIP")
           ;;
         *)
-          echo "::error::scan is image or config, not $SCAN"
+          echo "::error::scan is image, config or secrets, not $SCAN"
           exit 1
           ;;
         esac

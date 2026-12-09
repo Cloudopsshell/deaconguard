@@ -100,3 +100,45 @@ func TestCollectCommandIsFixedAndReadOnly(t *testing.T) {
 		}
 	}
 }
+
+// Python and Node.js images carry packages inside pip, setuptools and npm:
+// pip lists its own in _vendor/vendor.txt, setuptools keeps dist-info
+// folders in _vendor, and npm installs its dependencies in its own
+// node_modules.
+func TestParseBundledPackages(t *testing.T) {
+	output := strings.Join([]string{
+		record("/usr/local/lib/python3.15/site-packages/pip/_vendor/vendor.txt", "CacheControl==0.14.4\nmsgpack==1.1.2\nrequests==2.34.2\n    urllib3==2.7.0\nsetuptools==70.3.0\n"),
+		record("/usr/local/lib/python3.15/site-packages/setuptools/_vendor/jaraco.text-4.0.0.dist-info/METADATA", "Metadata-Version: 2.1\nName: jaraco.text\nVersion: 4.0.0\n"),
+		record("/usr/local/lib/node_modules/npm/node_modules/glob/package.json", `{"name":"glob","version":"13.0.6"}`),
+		record("/usr/local/lib/node_modules/npm/node_modules/@npmcli/arborist/package.json", `{"name":"@npmcli/arborist","version":"9.1.0"}`),
+		record("/usr/local/lib/node_modules/npm/node_modules/glob/dist/esm/package.json", `{"name":"inner","version":"1.0.0"}`),
+	}, "")
+	got := found(Parse([]byte(output)))
+	for _, w := range []string{"PyPI msgpack 1.1.2", "PyPI urllib3 2.7.0", "PyPI setuptools 70.3.0", "PyPI cachecontrol 0.14.4",
+		"PyPI jaraco-text 4.0.0", "npm glob 13.0.6", "npm @npmcli/arborist 9.1.0"} {
+		if !got[w] {
+			t.Errorf("missing %s", w)
+		}
+	}
+	if got["npm inner 1.0.0"] {
+		t.Error("read a package.json that isn't a package's own")
+	}
+}
+
+func TestInstalledNPMManifest(t *testing.T) {
+	for path, want := range map[string]bool{
+		"/usr/local/lib/node_modules/npm/package.json":                               true,
+		"/usr/local/lib/node_modules/@scope/tool/package.json":                       true,
+		"/usr/local/lib/node_modules/npm/node_modules/glob/package.json":             true,
+		"/usr/local/lib/node_modules/npm/node_modules/@npmcli/arborist/package.json": true,
+		"/usr/local/lib/node_modules/npm/node_modules/a/node_modules/b/package.json": true,
+		"/usr/local/lib/node_modules/npm/node_modules/glob/dist/package.json":        false,
+		"/usr/local/lib/node_modules/npm/lib/package.json":                           false,
+		"/srv/app/node_modules/lodash/package.json":                                  false,
+		"/usr/local/lib/node_modules/@scope/package.json":                            false,
+	} {
+		if got := InstalledNPMManifest(path); got != want {
+			t.Errorf("InstalledNPMManifest(%s) = %v", path, got)
+		}
+	}
+}
