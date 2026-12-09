@@ -39,6 +39,11 @@ var tlsRules = []Rule{
 	{"DG-TLS-009", "MEDIUM", "The certificate is signed with SHA-1"},
 	{"DG-TLS-010", "LOW", "TLS 1.3 isn't offered"},
 	{"DG-TLS-011", "LOW", "Cipher suites without forward secrecy are accepted"},
+	{"DG-TLS-012", "LOW", "No post-quantum key exchange (X25519MLKEM768)"},
+}
+
+var sshRules = []Rule{
+	{"DG-SSH-001", "MEDIUM", "The SSH server offers no post-quantum key exchange"},
 }
 
 // allSuites offers every suite Go knows, so old servers can be examined.
@@ -51,7 +56,7 @@ func allSuites() []uint16 {
 }
 
 func ruleSeverity(id string) string {
-	for _, rule := range append(append(append([]Rule{}, tlsRules...), netRules...), webRules...) {
+	for _, rule := range append(append(append(append([]Rule{}, tlsRules...), sshRules...), netRules...), webRules...) {
 		if rule.ID == id {
 			return rule.Severity
 		}
@@ -74,6 +79,13 @@ type TLSInfo struct {
 	NotAfter  time.Time `json:"not_after"`
 	Trusted   bool      `json:"trusted"`
 	Protocols []string  `json:"protocols"`
+	// KeyExchange is the key exchange the first handshake used, such as
+	// X25519MLKEM768; PostQuantum says whether the service accepts a hybrid
+	// post-quantum one. CertificateKey is the certificate's key, such as
+	// "RSA 2048" (1.38.0 and later).
+	KeyExchange    string `json:"key_exchange,omitempty"`
+	PostQuantum    bool   `json:"post_quantum"`
+	CertificateKey string `json:"certificate_key,omitempty"`
 }
 
 // handshake tries one TLS handshake and returns the connection state.
@@ -111,7 +123,11 @@ func CheckTLS(ctx context.Context, target, serverName string, roots *x509.CertPo
 	}
 	leaf := state.PeerCertificates[0]
 	info := TLSInfo{Target: target, Version: tls.VersionName(state.Version), Cipher: tls.CipherSuiteName(state.CipherSuite),
-		Subject: leaf.Subject.String(), Issuer: leaf.Issuer.String(), DNSNames: leaf.DNSNames, NotAfter: leaf.NotAfter}
+		Subject: leaf.Subject.String(), Issuer: leaf.Issuer.String(), DNSNames: leaf.DNSNames, NotAfter: leaf.NotAfter,
+		CertificateKey: CertificateKey(leaf)}
+	if state.CurveID != 0 {
+		info.KeyExchange = state.CurveID.String()
+	}
 	var findings []iac.Finding
 	add := func(id, title, detail string) { findings = append(findings, finding(id, target, title, detail)) }
 
@@ -194,6 +210,22 @@ func CheckTLS(ctx context.Context, target, serverName string, roots *x509.CertPo
 			"TLS 1.3 is faster and removes old options. Turn it on in the server or proxy.")
 	}
 
+	// Post-quantum key exchange: a TLS 1.3 handshake that offers only the
+	// hybrid X25519MLKEM768 succeeds only if the server accepts it.
+	info.PostQuantum = state.CurveID == tls.X25519MLKEM768
+	if !info.PostQuantum && containsString(info.Protocols, "TLS 1.3") {
+		config := &tls.Config{ServerName: serverName, InsecureSkipVerify: true, MinVersion: tls.VersionTLS13, //nolint:gosec // probing key exchange
+			CurvePreferences: []tls.CurveID{tls.X25519MLKEM768}}
+		if probe, err := handshake(ctx, target, serverName, config, timeout); err == nil && probe.CurveID == tls.X25519MLKEM768 {
+			info.PostQuantum = true
+		}
+	}
+	if !info.PostQuantum {
+		add("DG-TLS-012", target+": no post-quantum key exchange",
+			"Traffic recorded today could be decrypted once a large quantum computer exists. The hybrid X25519MLKEM768 key exchange prevents that and is as strong as X25519 against today's attacks. "+
+				"It needs TLS 1.3 and OpenSSL 3.5 or later (nginx, Apache, HAProxy built with it), Go 1.24 or later, or a recent load balancer or CDN; most browsers already offer it.")
+	}
+
 	// Weak cipher suites, offered alone, up to TLS 1.2: broken ones (3DES,
 	// RC4), and ones without forward secrecy (RSA key exchange).
 	var weak, static []string
@@ -222,6 +254,24 @@ func CheckTLS(ctx context.Context, target, serverName string, roots *x509.CertPo
 			"With RSA key exchange, anyone who later gets the server's key can decrypt recorded traffic. Prefer ECDHE suites, and drop TLS_RSA_* where old clients allow.")
 	}
 	return info, findings, nil
+}
+
+// CertificateKey names a certificate's key, such as "RSA 2048", "ECDSA
+// P-256" or "Ed25519".
+func CertificateKey(certificate *x509.Certificate) string {
+	switch key := certificate.PublicKey.(type) {
+	case *rsa.PublicKey:
+		return fmt.Sprintf("RSA %d", key.N.BitLen())
+	case *ecdsa.PublicKey:
+		return "ECDSA " + key.Curve.Params().Name
+	}
+	switch certificate.PublicKeyAlgorithm {
+	case x509.Ed25519:
+		return "Ed25519"
+	case x509.UnknownPublicKeyAlgorithm:
+		return "unknown"
+	}
+	return certificate.PublicKeyAlgorithm.String()
 }
 
 func containsString(list []string, value string) bool {

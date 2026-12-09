@@ -27,7 +27,9 @@ var netRules = []Rule{
 }
 
 // Rules lists the network and TLS rules.
-func Rules() []Rule { return append(append(append([]Rule{}, netRules...), tlsRules...), webRules...) }
+func Rules() []Rule {
+	return append(append(append(append([]Rule{}, netRules...), tlsRules...), sshRules...), webRules...)
+}
 
 // services names well-known ports, and says which rule an open one fails.
 var services = map[int]struct{ name, rule string }{
@@ -163,7 +165,8 @@ type Options struct {
 	// Concurrency bounds connections open at once; Timeout one connection.
 	Concurrency int
 	Timeout     time.Duration
-	// TLS checks the certificate and settings of each TLS service found.
+	// TLS checks the certificate and settings of each TLS service found,
+	// and the key exchange methods of each SSH server.
 	TLS   bool
 	Roots *x509.CertPool
 	Now   time.Time
@@ -193,6 +196,7 @@ type Result struct {
 	Ports     int           `json:"ports"`
 	Hosts     []Host        `json:"hosts"`
 	TLS       []TLSInfo     `json:"tls,omitempty"`
+	SSH       []SSHInfo     `json:"ssh,omitempty"`
 	Web       []WebInfo     `json:"web,omitempty"`
 	Findings  []iac.Finding `json:"findings"`
 	Notes     []string      `json:"notes,omitempty"`
@@ -280,6 +284,15 @@ feed:
 					continue
 				}
 				result.TLS = append(result.TLS, info)
+				result.Findings = append(result.Findings, findings...)
+			}
+			if options.TLS && strings.HasPrefix(service.Banner, "SSH-") {
+				info, findings, err := CheckSSH(ctx, endpoint, options.Timeout)
+				if err != nil {
+					result.Notes = append(result.Notes, err.Error())
+					continue
+				}
+				result.SSH = append(result.SSH, info)
 				result.Findings = append(result.Findings, findings...)
 			}
 		}

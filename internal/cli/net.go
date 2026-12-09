@@ -125,8 +125,15 @@ func runTLS(arguments []string, output, diagnostics io.Writer) error {
 	}
 	if flags.format == "table" {
 		for _, info := range infos {
-			fmt.Fprintf(output, "%s: %s, %s; certificate for %s, by %s, until %s; %s\n", info.Target, info.Version, info.Cipher,
-				strings.Join(info.DNSNames, ", "), info.Issuer, info.NotAfter.Format("2006-01-02"), strings.Join(info.Protocols, ", "))
+			exchange := ""
+			if info.KeyExchange != "" {
+				exchange = ", key exchange " + info.KeyExchange
+				if info.PostQuantum {
+					exchange += " (post-quantum)"
+				}
+			}
+			fmt.Fprintf(output, "%s: %s, %s%s; certificate %s for %s, by %s, until %s; %s\n", info.Target, info.Version, info.Cipher, exchange,
+				info.CertificateKey, strings.Join(info.DNSNames, ", "), info.Issuer, info.NotAfter.Format("2006-01-02"), strings.Join(info.Protocols, ", "))
 		}
 	}
 	findings = skipRules(findings, flags.skip)

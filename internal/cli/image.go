@@ -151,6 +151,7 @@ func runImage(arguments []string, input io.Reader, output, diagnostics io.Writer
 		result.Secrets = nil
 	}
 	licensed := reviewLicenses(inventory.Libraries)
+	crypto := readImageCrypto(inventory)
 	counted := result.Severity
 	if ignoreUnfixed {
 		counted = result.FixableSeverity
@@ -170,7 +171,7 @@ func runImage(arguments []string, input io.Reader, output, diagnostics io.Writer
 		encoder.SetIndent("", "  ")
 		encoder.SetEscapeHTML(false)
 		err = encoder.Encode(map[string]any{"image": result.Image, "digest": resolved.Digest, "platform": platform, "result": result,
-			"vulnerabilities": vulnerabilityList(listed), "secrets": secretList(result.Secrets), "licenses": licensed})
+			"vulnerabilities": vulnerabilityList(listed), "secrets": secretList(result.Secrets), "licenses": licensed, "post_quantum": crypto})
 		report = []byte(out.String())
 	case "sarif":
 		report, err = ciout.SARIF(append(ciout.ImageItems(result.Image, listed), ciout.SecretItems(result.Image, result.Secrets)...))
@@ -188,6 +189,7 @@ func runImage(arguments []string, input io.Reader, output, diagnostics io.Writer
 	case format == "table":
 		showImage(result, resolved, platform, output)
 		showLicenses(licensed, output)
+		showCrypto(crypto, output)
 	case outputFile == "":
 		output.Write(report)
 	default:
@@ -197,6 +199,7 @@ func runImage(arguments []string, input io.Reader, output, diagnostics io.Writer
 		// The summary still shows in the job's log.
 		showImage(result, resolved, platform, output)
 		showLicenses(licensed, output)
+		showCrypto(crypto, output)
 		fmt.Fprintf(output, "Wrote the %s report to %s\n", format, outputFile)
 	}
 	failed := failOn != "" && atOrAbove(counted, failOn)
@@ -242,6 +245,9 @@ func runImage(arguments []string, input io.Reader, output, diagnostics io.Writer
 				fact += fmt.Sprintf(" — failed --fail-on-license %s", failOnLicense)
 			}
 			facts = append(facts, fact)
+		}
+		if crypto != nil {
+			facts = append(facts, crypto.line())
 		}
 		items := append(ciout.SecretItems(result.Image, result.Secrets), ciout.ImageItems(result.Image, listed)...)
 		for index := range items {

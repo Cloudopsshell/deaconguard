@@ -8,7 +8,7 @@ export type ScanStatus =
   | "failed"
   | "needs_sudo";
 
-export type CheckId = "packages" | "libraries" | "containers" | "integrity" | "malware" | "config" | "changes" | "paths" | "secrets" | "hardening" | "antivirus" | "yara" | "kubernetes";
+export type CheckId = "packages" | "libraries" | "containers" | "integrity" | "malware" | "config" | "changes" | "paths" | "secrets" | "quantum" | "hardening" | "antivirus" | "yara" | "kubernetes";
 export type CheckStatus = "completed" | "partial" | "skipped" | "failed";
 
 export interface SeverityCounts {
@@ -959,6 +959,21 @@ export interface CheckResult {
   findings: CheckFinding[] | null;
   /** Set by the running container check (1.2.0 and later). */
   containers?: ContainerResult[];
+  /** Set by the quantum readiness check (1.38.0 and later). */
+  crypto?: CryptoInventory;
+}
+
+/** What the quantum readiness check read of a machine's cryptography. */
+export interface CryptoInventory {
+  openssl?: string;
+  openssl_ml_kem: boolean;
+  openssh?: string;
+  ssh_server: boolean;
+  ssh_kex?: string[];
+  ssh_kex_source?: string;
+  ssh_post_quantum?: string[];
+  host_keys?: { path: string; algorithm: string }[];
+  certificates?: { path: string; subject: string; key: string; signature: string; not_after: string; ca?: boolean }[];
 }
 
 /** One container and what its check found. */
