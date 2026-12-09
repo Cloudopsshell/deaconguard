@@ -11,7 +11,7 @@ import (
 
 // CheckSince is the agent version (major, minor) that added each check that
 // older agents don't have.
-var CheckSince = map[string][2]int{"yara": {0, 5}, "hardening": {0, 12}, "libraries": {1, 1}, "containers": {1, 2}, "kubernetes": {1, 5}, "changes": {1, 22}, "paths": {1, 26}, "secrets": {1, 37}}
+var CheckSince = map[string][2]int{"yara": {0, 5}, "hardening": {0, 12}, "libraries": {1, 1}, "containers": {1, 2}, "kubernetes": {1, 5}, "changes": {1, 22}, "paths": {1, 26}, "secrets": {1, 37}, "quantum": {1, 38}}
 
 // LiveSince is the agent version that added live detection (1.27.0).
 var LiveSince = [2]int{1, 27}

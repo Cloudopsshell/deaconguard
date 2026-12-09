@@ -8,6 +8,15 @@ upgrade notes.
 
 ## [Unreleased]
 
+## [1.38.0] - 2026-12-10
+
+### Added
+
+- **Quantum readiness.** Traffic recorded today could be decrypted once a large quantum computer exists; a hybrid post-quantum key exchange prevents that. DeaconGuard now checks for it:
+  - **Servers:** the new **Quantum readiness** check (`quantum`, agent 1.38.0) reports an SSH server that offers no post-quantum key exchange (`mlkem768x25519-sha256` or `sntrup761x25519-sha512`), read with `sshd -T`, with the fix for its OpenSSH version, and OpenSSL before 3.5, which has no ML-KEM. It lists the SSH host keys and the certificates in the usual server folders with their key types, to replace once post-quantum certificates are issued; the host's tab shows them in a **Cryptography on this machine** table.
+  - **Network:** `tls check` and `net scan --tls` say whether each TLS service accepts `X25519MLKEM768` (`DG-TLS-012`) and show the certificate's key; `net scan --tls` and the dashboard's Network page read each SSH server's key exchange methods, without logging in (`DG-SSH-001`).
+  - **Images:** `image scan` has a **Post-quantum** line naming the image's OpenSSL and OpenSSH and whether they can do it, also in JSON (`post_quantum`) and the CI run summary.
+
 ## [1.37.0] - 2026-12-09
 
 ### Added

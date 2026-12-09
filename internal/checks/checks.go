@@ -95,6 +95,10 @@ var definitions = []Definition{
 		Description: "Looks for passwords, private keys and tokens (AWS, Google Cloud, Azure, GitHub, GitLab, Stripe and more) left in configuration, scripts, web sites and shell history. Places keys belong, such as ~/.ssh, are left to the attack path check. Only the kind, the file and line, and a few characters leave the machine, never the secret.",
 	},
 	{
+		ID: Quantum, Name: "Quantum readiness", Sudo: "recommended",
+		Description: "Checks that the SSH server and OpenSSL offer a post-quantum key exchange, so traffic recorded today can't be decrypted by a quantum computer later, and lists the SSH host keys and certificates to replace when post-quantum ones arrive. Takes a second.",
+	},
+	{
 		ID: Antivirus, Name: "Antivirus scan", Sudo: "recommended",
 		Description: "Scans temporary, home, and application directories for malware. Basic runs ClamAV, which the install script sets up; Advanced adds YARA rules.",
 		Warning:     "ClamAV loads its signatures on the host, using about 1 GB of memory, and can take several minutes.",
@@ -212,6 +216,8 @@ type Result struct {
 	// from the attack path check; the server finds keys trusted on many
 	// machines (1.26.0 and later).
 	Keys []SnapshotItem `json:"keys,omitempty"`
+	// Crypto is what the quantum readiness check read (1.38.0 and later).
+	Crypto *Crypto `json:"crypto,omitempty"`
 }
 
 // Cluster is what the Kubernetes check read of a cluster.
@@ -398,6 +404,8 @@ func Run(id string, executor *Executor, target platform.Platform, now time.Time,
 		result = runPaths(executor)
 	case Secrets:
 		result = runSecrets(executor)
+	case Quantum:
+		result = runQuantum(executor)
 	case Antivirus:
 		result = runAntivirus(executor, now, inputs)
 	case YARA:

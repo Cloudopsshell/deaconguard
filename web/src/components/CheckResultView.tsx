@@ -1,6 +1,7 @@
 import { ChevronRight, Info, ShieldCheck } from "lucide-react";
+import type { ReactNode } from "react";
 import { useSearchParams } from "react-router";
-import type { CheckFinding, CheckId, CheckResult } from "../api";
+import type { CheckFinding, CheckId, CheckResult, CryptoInventory } from "../api";
 import { checkStatusStyle } from "../lib/checks";
 import { normalizeSeverity, severityOrder } from "../lib/format";
 import { Card, CardHeader, EmptyState, ErrorMessage, SeverityBadge, Table, Td, Th, cx } from "./ui";
@@ -50,6 +51,8 @@ export function CheckResultView({ check, name, result }: { check: CheckId; name:
       {check === "containers" && (result.containers ?? []).length > 0 && <ContainersTable containers={result.containers ?? []} />}
 
       {check === "paths" && <AttackPaths findings={findings} />}
+
+      {check === "quantum" && result.crypto && <CryptoTable crypto={result.crypto} />}
 
       {result.status !== "skipped" && result.status !== "failed" && !containerOpen && (
         <Card>
@@ -145,6 +148,81 @@ function AttackPaths({ findings }: { findings: CheckFinding[] }) {
           </li>
         ))}
       </ul>
+    </Card>
+  );
+}
+
+function Ready({ ok, yes, no }: { ok: boolean; yes: string; no: string }) {
+  return ok ? (
+    <span className="text-emerald-700 dark:text-emerald-300">{yes}</span>
+  ) : (
+    <span className="text-amber-700 dark:text-amber-300">{no}</span>
+  );
+}
+
+/** The quantum readiness check's inventory: what offers a post-quantum key exchange, and the keys and certificates to replace later. */
+function CryptoTable({ crypto }: { crypto: CryptoInventory }) {
+  const rows: { name: string; version: string; state: ReactNode }[] = [];
+  if (crypto.ssh_server || crypto.openssh) {
+    rows.push({
+      name: crypto.ssh_server ? "SSH server" : "SSH client",
+      version: crypto.openssh ? `OpenSSH ${crypto.openssh}` : "OpenSSH",
+      state: crypto.ssh_server ? (
+        <Ready ok={(crypto.ssh_post_quantum ?? []).length > 0} yes={`Post-quantum: ${(crypto.ssh_post_quantum ?? []).join(", ")}`} no="No post-quantum key exchange" />
+      ) : (
+        <span className="text-slate-500 dark:text-slate-400">No SSH server</span>
+      ),
+    });
+  }
+  if (crypto.openssl) {
+    rows.push({
+      name: "TLS library",
+      version: `OpenSSL ${crypto.openssl}`,
+      state: <Ready ok={crypto.openssl_ml_kem} yes="Has ML-KEM (X25519MLKEM768)" no="No ML-KEM: 3.5 adds it" />,
+    });
+  }
+  const keys = crypto.host_keys ?? [];
+  const certificates = crypto.certificates ?? [];
+  return (
+    <Card>
+      <CardHeader title="Cryptography on this machine" description="What offers a post-quantum key exchange, and the keys and certificates to replace once post-quantum ones are issued." />
+      <Table>
+        <thead>
+          <tr>
+            <Th>What</Th>
+            <Th>Version or file</Th>
+            <Th>Quantum readiness</Th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+          {rows.map((row) => (
+            <tr key={row.name}>
+              <Td className="font-medium">{row.name}</Td>
+              <Td className="font-mono text-xs">{row.version}</Td>
+              <Td className="text-sm">{row.state}</Td>
+            </tr>
+          ))}
+          {keys.map((key) => (
+            <tr key={key.path}>
+              <Td className="font-medium">SSH host key</Td>
+              <Td className="font-mono text-xs break-all">{key.path}</Td>
+              <Td className="text-sm text-slate-600 dark:text-slate-300">{key.algorithm}: replace later</Td>
+            </tr>
+          ))}
+          {certificates.map((certificate) => (
+            <tr key={certificate.path}>
+              <Td className="font-medium">{certificate.ca ? "CA certificate" : "Certificate"}</Td>
+              <Td className="max-w-md">
+                <p className="font-mono text-xs break-all">{certificate.path}</p>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  {certificate.subject} · until {new Date(certificate.not_after).toLocaleDateString()}
+                </p>
+              </Td>
+              <Td className="text-sm text-slate-600 dark:text-slate-300">{certificate.key}: replace later</Td>
+            </tr>
+          ))}
+        </tbody>
+      </Table>
     </Card>
   );
 }

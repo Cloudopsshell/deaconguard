@@ -259,7 +259,7 @@ func runScan(arguments []string, input io.Reader, output, diagnostics io.Writer)
 			continue
 		}
 		if index+1 >= len(arguments) {
-			return fmt.Errorf("--checks requires a comma-separated list such as packages,libraries,containers,integrity,malware,config,changes,paths,secrets,hardening,antivirus (add yara for the advanced antivirus scan)")
+			return fmt.Errorf("--checks requires a comma-separated list such as packages,libraries,containers,integrity,malware,config,changes,paths,secrets,quantum,hardening,antivirus (add yara for the advanced antivirus scan)")
 		}
 		index++
 		selected = strings.Split(arguments[index], ",")
@@ -531,7 +531,7 @@ Scanning:
   deaconguard host list                  with agent versions; marks agents to upgrade
   deaconguard host sudo HOST_ID on|off
   deaconguard host remove HOST_ID        for an agent host, also revokes its agent
-  deaconguard scan HOST_ID [--checks packages,libraries,containers,integrity,malware,config,changes,paths,secrets,hardening,antivirus,yara] [--json]
+  deaconguard scan HOST_ID [--checks packages,libraries,containers,integrity,malware,config,changes,paths,secrets,quantum,hardening,antivirus,yara] [--json]
                                        yara is the advanced antivirus scan; it runs ClamAV too
   deaconguard scan --local [--allow-sudo] [--checks LIST] [--json]   scan this machine without registering it
   deaconguard report REPORT_ID [--json]
@@ -564,12 +564,14 @@ Scanning:
                                        settings, and with --images the images that run
   deaconguard tls check HOST[:PORT]... [--fail-on SEVERITY] [--format table|json|sarif|junit] [--output FILE]
                                        check TLS services: certificate expiry, trust and name, old
-                                       protocols, weak ciphers and keys (handshakes only)
+                                       protocols, weak ciphers and keys, post-quantum key exchange
+                                       (handshakes only)
   deaconguard net scan TARGET... [--ports default|LIST] [--tls] [--web [--no-paths]] [--concurrency N] [--max-addresses N]
                          [--fail-on SEVERITY] [--format table|json|sarif|junit] [--output FILE]
                                        find open ports on addresses, ranges (10.0.0.0/24) or names,
                                        what answers there, and exposed databases, Docker, kubelets or
-                                       cleartext logins; --web also checks each web site found;
+                                       cleartext logins; --tls also checks TLS services and SSH key
+                                       exchange; --web also checks each web site found;
                                        scan only networks you own or may test
   deaconguard web check URL... [--no-paths] [--timeout 5s]
                          [--fail-on SEVERITY] [--format table|json|sarif|junit] [--output FILE]

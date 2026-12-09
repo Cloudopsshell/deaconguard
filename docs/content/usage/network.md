@@ -21,10 +21,11 @@ Without a port it checks 443. For a name, the certificate must carry that name. 
 - a certificate that isn't trusted (self-signed, or from an authority this machine doesn't trust), or doesn't name the host;
 - TLS 1.0 or 1.1 accepted, and TLS 1.3 not offered;
 - broken cipher suites accepted (3DES, RC4), and suites without forward secrecy (RSA key exchange);
-- a key that is too short (RSA below 2048 bits) or a SHA-1 signature.
+- a key that is too short (RSA below 2048 bits) or a SHA-1 signature;
+- no post-quantum key exchange (`X25519MLKEM768`, 1.38.0 and later): see [Quantum readiness](./quantum.md).
 
 ```text
-shop.example.com:443: TLS 1.3, TLS_AES_128_GCM_SHA256; certificate for shop.example.com, by CN=R11,O=Let's Encrypt,C=US, until 2026-12-28; TLS 1.2, TLS 1.3
+shop.example.com:443: TLS 1.3, TLS_AES_128_GCM_SHA256, key exchange X25519MLKEM768 (post-quantum); certificate RSA 2048 for shop.example.com, by CN=R11,O=Let's Encrypt,C=US, until 2026-12-28; TLS 1.2, TLS 1.3
 Checked TLS on 1 of 1: 0 findings
 ```
 
@@ -38,7 +39,7 @@ deaconguard net scan 10.0.0.0/24 192.168.1.10 db.internal --tls --fail-on high
 ```
 
 - **Ports**: about 70 well-known ports by default; `--ports 22,80,443,8000-8100` names others.
-- **What answers**: services that greet, such as SSH and FTP, show their greeting; web ports their `Server` header (one `HEAD /` request); and TLS ports are recognised by a handshake. `--tls` also checks each TLS service, as `tls check` does.
+- **What answers**: services that greet, such as SSH and FTP, show their greeting; web ports their `Server` header (one `HEAD /` request); and TLS ports are recognised by a handshake. `--tls` also checks each TLS service, as `tls check` does, and reads each SSH server's key exchange methods (its first message only) to report one with no post-quantum method.
 - **Limits**: plain TCP connects, at most 64 at a time (`--concurrency`), 2 seconds each (`--timeout`), and at most 4096 addresses per scan (`--max-addresses`); ranges larger than 65536 addresses are refused.
 
 ```text
@@ -118,6 +119,8 @@ The server scans from where it runs. To see what the internet sees, run `deacong
 | `DG-TLS-009` | Medium | The certificate is signed with SHA-1 |
 | `DG-TLS-010` | Low | TLS 1.3 isn't offered |
 | `DG-TLS-011` | Low | Cipher suites without forward secrecy are accepted |
+| `DG-TLS-012` | Low | No post-quantum key exchange (X25519MLKEM768) |
+| `DG-SSH-001` | Medium | The SSH server offers no post-quantum key exchange |
 | `DG-WEB-001` | Critical | A Git repository is published (`/.git/HEAD`) |
 | `DG-WEB-002` | Critical | An environment (`.env`) file is published |
 | `DG-WEB-003` | High | A Subversion working copy is published (`/.svn/entries`) |

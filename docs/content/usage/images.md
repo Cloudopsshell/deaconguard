@@ -213,9 +213,10 @@ Libraries: 0
 Vulnerabilities: 734 (142 low, 592 unknown); 258 fixed by a newer image, 1 known to be exploited
   LOW  nginx 1.27.5-1~bookworm (Debian 12 (bookworm)): CVE-2023-44487 · Fixed in …: update the image. Known to be exploited (CISA KEV).
 Secrets: none found
+Post-quantum: OpenSSL 3.0.17 has no ML-KEM (3.5 adds it)
 ```
 
-It lists each vulnerability with a fix or known to be exploited, most urgent first, then (1.37.0 and later) any [secrets left in the image's files](./secrets.md), masked, and a count of its libraries' [licences](./libraries-and-sbom.md#licences). `--format json` prints it all as JSON.
+It lists each vulnerability with a fix or known to be exploited, most urgent first, then (1.37.0 and later) any [secrets left in the image's files](./secrets.md), masked, a count of its libraries' [licences](./libraries-and-sbom.md#licences), and (1.38.0 and later) whether its OpenSSL and OpenSSH can do a [post-quantum key exchange](./quantum.md). `--format json` prints it all as JSON.
 
 **In a pipeline:** `--fail-on high` (or `critical`, `medium`, `low`) exits with status **4** when the image has a vulnerability at or above that severity, so a build can stop before the image is pushed or deployed. The same command checks `docker save` archives, OCI layouts and folders, and writes SARIF, JUnit and SBOM reports: see [Images in CI/CD pipelines](./ci-cd.md).
 
