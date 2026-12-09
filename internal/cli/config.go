@@ -11,6 +11,7 @@ import (
 
 	"deaconguard/internal/ciout"
 	"deaconguard/internal/iac"
+	"deaconguard/internal/netscan"
 )
 
 const configUsage = "usage: deaconguard config scan PATH... [--fail-on critical|high|medium|low] [--skip RULE,...] [--format table|json|sarif|junit] [--output FILE] [--summary FILE]\n" +
@@ -134,6 +135,9 @@ type findingsReport struct {
 	withLine bool
 	// summaryFile, when set, gets a Markdown summary headed by heading.
 	summaryFile, heading string
+	// failQuantum fails on any finding of a missing post-quantum key
+	// exchange, whatever its severity (--fail-on-quantum).
+	failQuantum bool
 }
 
 // writeFindings writes findings as a table or a report, and returns
@@ -194,6 +198,21 @@ func writeFindings(r findingsReport, format, outputFile, failOn string, output, 
 			}
 		}
 	}
+	facts := []string{r.summary}
+	if r.failQuantum {
+		missing := 0
+		for _, f := range r.findings {
+			if netscan.QuantumRule(f.Rule) {
+				missing++
+			}
+		}
+		if missing > 0 {
+			failed = true
+			line := fmt.Sprintf("Failed --fail-on-quantum: %d %s no post-quantum key exchange", missing, pluralWord(missing, "service offers", "services offer"))
+			fmt.Fprintln(diagnostics, line)
+			facts = append(facts, line)
+		}
+	}
 	if r.summaryFile != "" {
 		listed := make([]ciout.Item, len(items))
 		for index, item := range items {
@@ -207,7 +226,7 @@ func writeFindings(r findingsReport, format, outputFile, failOn string, output, 
 		if outputFile != "" && format != "table" {
 			report = outputFile
 		}
-		if err := ciout.AppendSummary(r.summaryFile, ciout.Summary{Heading: r.heading, Facts: []string{r.summary}, FailOn: failOn, Failed: failed,
+		if err := ciout.AppendSummary(r.summaryFile, ciout.Summary{Heading: r.heading, Facts: facts, FailOn: failOn, Failed: failed,
 			Items: listed, Notes: r.notes, Report: report}); err != nil {
 			return fmt.Errorf("--summary: %w", err)
 		}

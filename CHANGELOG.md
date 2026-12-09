@@ -8,6 +8,20 @@ upgrade notes.
 
 ## [Unreleased]
 
+## [1.39.0] - 2026-12-09
+
+### Added
+
+- **Quantum readiness score.** Each machine that runs the Quantum readiness check gets a score: how many of the key exchanges it offers, its SSH server and its OpenSSL, are post-quantum. It shows as **Quantum-ready**, **Partly quantum-ready** or **Not quantum-ready** on the host's tab, beside the operating system on the Hosts page when a machine isn't ready, and on a cluster's page, which adds up its nodes and gives each node in the Nodes tab its own badge.
+- **Cryptography bill of materials (CBOM).** A scan with the Quantum readiness check downloads as CycloneDX 1.6 with its OpenSSL and OpenSSH, the SSH server's key exchange methods, its SSH host keys and certificates, and each algorithm's NIST post-quantum security level: **CBOM (CycloneDX)** on the check's tab, `deaconguard sbom SCAN_ID --format cbom`, or `GET /api/scans/{id}/cbom`.
+- **`--fail-on-quantum`** exits with status 4 when something has no post-quantum key exchange, whatever `--fail-on` says: `image scan` (the image's OpenSSL or OpenSSH), `tls check` (`DG-TLS-012`) and `net scan --tls` (`DG-TLS-012`, `DG-SSH-001`). The run summary says why.
+- **GitHub Action:** `fail-on-quantum` and `fail-on-license` inputs for image scans.
+
+### Changed
+
+- **Database schema 36:** each check result keeps its quantum readiness score, worked out once when the scan is saved.
+- The message of exit status 4 now covers every fail option: "found what --fail-on, --fail-on-license or --fail-on-quantum asked to fail on".
+
 ## [1.38.0] - 2026-12-09
 
 ### Added

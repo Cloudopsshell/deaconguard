@@ -232,6 +232,7 @@ func newServer(ui fs.FS, scan scanFunc, network bool, pin string) (*Server, erro
 	mux.HandleFunc("POST /api/hosts/{id}/scans", s.needs(store.RoleOperator, s.startScan))
 	mux.HandleFunc("GET /api/scans/{id}", s.getScan)
 	mux.HandleFunc("GET /api/scans/{id}/sbom", s.downloadSBOM)
+	mux.HandleFunc("GET /api/scans/{id}/cbom", s.downloadCBOM)
 	mux.HandleFunc("DELETE /api/scans/{id}", s.needs(store.RoleOperator, s.deleteScan))
 	mux.HandleFunc("GET /api/prompts", s.needs(store.RoleOperator, s.listPrompts))
 	mux.HandleFunc("GET /api/activity", s.listActivity)
@@ -1174,6 +1175,31 @@ func (s *Server) downloadSBOM(w http.ResponseWriter, r *http.Request) {
 		header.Set("Content-Type", "application/vnd.cyclonedx+json")
 	}
 	header.Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", name))
+	w.Write(contents)
+}
+
+// downloadCBOM writes a scan's cryptography bill of materials: the SSH key
+// exchange, host keys and certificates its quantum readiness check found,
+// as CycloneDX 1.6.
+func (s *Server) downloadCBOM(w http.ResponseWriter, r *http.Request) {
+	report, err := store.GetFullReport(r.PathValue("id"))
+	if err != nil {
+		writeError(w, http.StatusNotFound, err)
+		return
+	}
+	contents, name, err := sbom.BuildCBOM(report)
+	switch {
+	case errors.Is(err, sbom.ErrNoCrypto):
+		writeError(w, http.StatusNotFound, err)
+		return
+	case err != nil:
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	address, _ := report["address"].(string)
+	s.audit(r, "scan.cbom", address, "CBOM for scan "+r.PathValue("id")[:min(8, len(r.PathValue("id")))])
+	w.Header().Set("Content-Type", "application/vnd.cyclonedx+json")
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", name))
 	w.Write(contents)
 }
 

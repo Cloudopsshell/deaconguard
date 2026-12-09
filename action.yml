@@ -15,6 +15,12 @@ inputs:
   fail-on:
     description: "Fail the step at or above this severity: critical, high, medium or low. Empty only reports."
     default: ""
+  fail-on-quantum:
+    description: "image: fail the step when the image's OpenSSL or OpenSSH offers no post-quantum key exchange (DeaconGuard 1.39.0 or later)."
+    default: "false"
+  fail-on-license:
+    description: "image: fail the step on a library licence of this kind or stricter: weak-copyleft, strong-copyleft, network-copyleft or not-open-source (DeaconGuard 1.37.0 or later). Empty only reports."
+    default: ""
   ignore-unfixed:
     description: "image: count and report only vulnerabilities an update fixes, or known to be exploited."
     default: "false"
@@ -57,7 +63,7 @@ inputs:
 
 outputs:
   status:
-    description: "0: nothing at or above fail-on; 4: findings at or above it."
+    description: "0: nothing at or above fail-on; 4: findings at or above it, or a fail-on-quantum or fail-on-license check failed."
     value: ${{ steps.scan.outputs.status }}
   summary:
     description: "true when what was found was written to the run's Summary page."
@@ -106,6 +112,8 @@ runs:
         SCAN: ${{ inputs.scan }}
         TARGET: ${{ inputs.target }}
         FAIL_ON: ${{ inputs.fail-on }}
+        FAIL_ON_QUANTUM: ${{ inputs.fail-on-quantum }}
+        FAIL_ON_LICENSE: ${{ inputs.fail-on-license }}
         IGNORE_UNFIXED: ${{ inputs.ignore-unfixed }}
         PLATFORM: ${{ inputs.platform }}
         SKIP: ${{ inputs.skip }}
@@ -123,6 +131,8 @@ runs:
           args=(image scan "$TARGET")
           [ "$IGNORE_UNFIXED" = "true" ] && args+=(--ignore-unfixed)
           [ -n "$PLATFORM" ] && args+=(--platform "$PLATFORM")
+          [ "$FAIL_ON_QUANTUM" = "true" ] && args+=(--fail-on-quantum)
+          [ -n "$FAIL_ON_LICENSE" ] && args+=(--fail-on-license "$FAIL_ON_LICENSE")
           ;;
         config|secrets)
           read -r -a targets <<< "$TARGET"
@@ -141,6 +151,9 @@ runs:
         usage="$(deaconguard "${args[0]}" scan 2>&1 || true)"
         if [ "$SUMMARY" = "true" ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [[ "$usage" == *--summary* ]]; then
           args+=(--summary "$GITHUB_STEP_SUMMARY")
+        fi
+        if [ "$SCAN" != "image" ] && { [ "$FAIL_ON_QUANTUM" = "true" ] || [ -n "$FAIL_ON_LICENSE" ]; }; then
+          echo "::warning::fail-on-quantum and fail-on-license apply to scan: image only"
         fi
         status=0
         deaconguard "${args[@]}" || status=$?
@@ -182,6 +195,10 @@ runs:
         FAIL_ON: ${{ inputs.fail-on }}
       run: |
         if [ "$STATUS" = "4" ]; then
-          echo "::error::DeaconGuard found problems at or above $FAIL_ON"
+          if [ -n "$FAIL_ON" ]; then
+            echo "::error::DeaconGuard found problems at or above $FAIL_ON, or a fail-on-quantum or fail-on-license check failed"
+          else
+            echo "::error::DeaconGuard's fail-on-quantum or fail-on-license check failed"
+          fi
           exit 4
         fi

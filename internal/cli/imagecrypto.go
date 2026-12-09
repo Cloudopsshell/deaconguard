@@ -61,6 +61,13 @@ func cryptoFromPackages(packages []inventoryPackage) *imageCrypto {
 	return crypto
 }
 
+// postQuantum reports whether everything the image ships for key exchange
+// offers a post-quantum one: OpenSSL with ML-KEM, and OpenSSH with ML-KEM
+// or sntrup761. An image with neither has nothing to fail on.
+func (c *imageCrypto) postQuantum() bool {
+	return (c.OpenSSL == "" || c.OpenSSLMLKEM) && (c.OpenSSH == "" || c.OpenSSHPostQuantum != "")
+}
+
 // line is the image scan's one line on post-quantum readiness.
 func (c *imageCrypto) line() string {
 	var parts []string

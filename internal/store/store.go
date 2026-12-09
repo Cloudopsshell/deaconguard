@@ -355,6 +355,11 @@ func migrate(db *sql.DB) error {
 			return err
 		}
 	}
+	if version < 36 {
+		if err := execInTx(db, schemaV36); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -886,6 +891,12 @@ const schemaV30 = `
 ALTER TABLE network_targets ADD COLUMN web INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE network_targets ADD COLUMN web_paths INTEGER NOT NULL DEFAULT 1;
 PRAGMA user_version = 30;`
+
+// schemaV36 keeps each quantum readiness result's score (1.39.0), worked
+// out once when the scan is saved, so the host list needn't read reports.
+const schemaV36 = `
+ALTER TABLE scan_checks ADD COLUMN quantum TEXT NOT NULL DEFAULT '';
+PRAGMA user_version = 36;`
 
 // schemaV35 keeps the container a live detection alert came from, and the
 // live detection allowlist with how many alerts each rule skipped on each

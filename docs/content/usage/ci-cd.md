@@ -30,12 +30,12 @@ deaconguard image scan shop.tar --fail-on high
 
 `--ignore-unfixed` counts, and reports, only the vulnerabilities an update fixes or attackers are known to use. A vulnerability with no fix yet can't be fixed by rebuilding, so it doesn't fail the build.
 
-From 1.37.0, [secrets left in the image's files](./secrets.md) count too: each has a severity, so `--fail-on high` stops an image with a private key or a cloud token in it. `--skip-secrets` leaves them out. `--fail-on-license strong-copyleft` (or `weak-copyleft`, `network-copyleft`, `not-open-source`) also exits with status 4 when a library's [licence](./libraries-and-sbom.md#licences) is that kind or one that asks more.
+From 1.37.0, [secrets left in the image's files](./secrets.md) count too: each has a severity, so `--fail-on high` stops an image with a private key or a cloud token in it. `--skip-secrets` leaves them out. `--fail-on-license strong-copyleft` (or `weak-copyleft`, `network-copyleft`, `not-open-source`) also exits with status 4 when a library's [licence](./libraries-and-sbom.md#licences) is that kind or one that asks more. From 1.39.0, `--fail-on-quantum` exits with status 4 when the image's OpenSSL or OpenSSH has no [post-quantum key exchange](./quantum.md#stop-a-build-that-isnt-ready).
 
 | Exit status | Means |
 | --- | --- |
 | 0 | Checked; nothing at or above `--fail-on` |
-| 4 | Checked; vulnerabilities or secrets at or above `--fail-on`, or a licence at or above `--fail-on-license` |
+| 4 | Checked; vulnerabilities or secrets at or above `--fail-on`, a licence at or above `--fail-on-license`, or no post-quantum key exchange with `--fail-on-quantum` |
 | 1 | Not checked: the image couldn't be read, or an option is wrong |
 
 ## Reports
@@ -154,6 +154,8 @@ A refused upload in a private repository without Code Security: the image passed
 | `scan` | `image` | `image`, `config` for Dockerfiles and Kubernetes manifests, or `secrets` for passwords, keys and tokens in files (1.37.0 and later) |
 | `target` | | The image or path; for `config` and `secrets`, files and folders separated by spaces |
 | `fail-on` | | `critical`, `high`, `medium` or `low` fails the step; empty only reports |
+| `fail-on-quantum` | `false` | Images: `true` fails the step when the image's OpenSSL or OpenSSH has no [post-quantum key exchange](./quantum.md) (1.39.0 and later) |
+| `fail-on-license` | | Images: `weak-copyleft`, `strong-copyleft`, `network-copyleft` or `not-open-source` fails the step on a [licence](./libraries-and-sbom.md#licences) of that kind or one that asks more (1.37.0 and later) |
 | `ignore-unfixed` | `false` | Images: count and report only what an update fixes |
 | `platform` | the runner's | Images: a platform of a multi-platform image |
 | `skip` | | Config and secrets: rules to leave out |
@@ -165,7 +167,7 @@ A refused upload in a private repository without Code Security: the image passed
 | `version` | the action's release | A release such as `@RELEASE@`, `latest`, or `installed` for a `deaconguard` already on the PATH |
 | `cache` | `true` | Keep the advisory data and layer cache between runs |
 
-The `status` output is `0`, or `4` when there were findings at or above `fail-on`; `summary` is `true` when the Summary page got the findings. Pin the action to a release, as above, or to its commit.
+The `status` output is `0`, or `4` when there were findings at or above `fail-on` or a `fail-on-quantum` or `fail-on-license` check failed; `summary` is `true` when the Summary page got the findings. Pin the action to a release, as above, or to its commit.
 
 For an image in GHCR, use the job's token:
 

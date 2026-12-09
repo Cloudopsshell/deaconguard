@@ -69,6 +69,7 @@ Errors come back as `{"error": "…"}` with the HTTP status: 401 for a token tha
 | `POST /api/hosts/{id}/audits` | Operator | Start a [server audit](../usage/audits.md): `{}` |
 | `GET /api/scans/{id}` | Viewer | A scan's status and full results; poll until `scan.status` is `succeeded` or `failed` |
 | `GET /api/scans/{id}/sbom?format=cyclonedx` | Viewer | The scan's [software bill of materials](../usage/libraries-and-sbom.md#download-an-sbom), as CycloneDX 1.6 (`cyclonedx`, the default) or SPDX 2.3 (`spdx`) JSON; 404 for scans from before 1.1.0 |
+| `GET /api/scans/{id}/cbom` | Viewer | The scan's [cryptography bill of materials](../usage/quantum.md#cryptography-bill-of-materials-cbom), as CycloneDX 1.6 JSON; 404 for a scan without the Quantum readiness check (1.39.0 and later) |
 | `GET /api/vulnerabilities` | Viewer | Every CVE on every host, most urgent first, with KEV, EPSS, CVSS and fix deadlines |
 | `GET /api/vulnerabilities/{cve}` | Viewer | The hosts and packages one CVE affects |
 | `GET /api/images` | Viewer | The [registry images](../usage/images.md) DeaconGuard checks, each with its latest scan |

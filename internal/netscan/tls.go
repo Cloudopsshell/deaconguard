@@ -274,6 +274,10 @@ func CertificateKey(certificate *x509.Certificate) string {
 	return certificate.PublicKeyAlgorithm.String()
 }
 
+// QuantumRule reports whether a rule is about a missing post-quantum key
+// exchange, for --fail-on-quantum.
+func QuantumRule(rule string) bool { return rule == "DG-TLS-012" || rule == "DG-SSH-001" }
+
 func containsString(list []string, value string) bool {
 	for _, item := range list {
 		if item == value {

@@ -22,11 +22,12 @@ import (
 	"deaconguard/internal/scan"
 )
 
-// errFindings makes `image scan --fail-on` exit with status 4.
-var errFindings = errors.New("findings at or above the --fail-on severity")
+// errFindings makes a scan exit with status 4: it found what --fail-on,
+// --fail-on-license or --fail-on-quantum asked to fail on.
+var errFindings = errors.New("found what --fail-on, --fail-on-license or --fail-on-quantum asked to fail on")
 
 const imageUsage = "usage: deaconguard image scan IMAGE|PATH [--platform linux/amd64] [--fail-on critical|high|medium|low] [--ignore-unfixed] [--skip-secrets] " +
-	"[--fail-on-license weak-copyleft|strong-copyleft|network-copyleft|not-open-source] " +
+	"[--fail-on-license weak-copyleft|strong-copyleft|network-copyleft|not-open-source] [--fail-on-quantum] " +
 	"[--format table|json|sarif|junit|cyclonedx|spdx] [--output FILE] [--summary FILE]"
 
 // Output formats of `image scan`.
@@ -45,7 +46,7 @@ func runImage(arguments []string, input io.Reader, output, diagnostics io.Writer
 		platform = "linux/amd64"
 	}
 	reference, failOn, format, outputFile, summaryFile, ignoreUnfixed, skipSecrets := "", "", "table", "", "", false, false
-	failOnLicense := ""
+	failOnLicense, failOnQuantum := "", false
 	rest := arguments[1:]
 	for index := 0; index < len(rest); index++ {
 		argument := rest[index]
@@ -66,6 +67,8 @@ func runImage(arguments []string, input io.Reader, output, diagnostics io.Writer
 			ignoreUnfixed = true
 		case argument == "--skip-secrets":
 			skipSecrets = true
+		case argument == "--fail-on-quantum":
+			failOnQuantum = true
 		case strings.HasPrefix(argument, "--fail-on-license"):
 			v, err := value()
 			if err != nil {
@@ -216,6 +219,11 @@ func runImage(arguments []string, input io.Reader, output, diagnostics io.Writer
 		}
 	}
 	failed = failed || licenseFailed
+	quantumFailed := failOnQuantum && crypto != nil && !crypto.postQuantum()
+	if quantumFailed {
+		fmt.Fprintln(diagnostics, "Failed --fail-on-quantum: "+strings.TrimPrefix(crypto.line(), "Post-quantum: "))
+	}
+	failed = failed || quantumFailed
 	if summaryFile != "" {
 		facts := []string{}
 		if result.OS != "" {
@@ -247,7 +255,11 @@ func runImage(arguments []string, input io.Reader, output, diagnostics io.Writer
 			facts = append(facts, fact)
 		}
 		if crypto != nil {
-			facts = append(facts, crypto.line())
+			fact := crypto.line()
+			if quantumFailed {
+				fact += " — failed --fail-on-quantum"
+			}
+			facts = append(facts, fact)
 		}
 		items := append(ciout.SecretItems(result.Image, result.Secrets), ciout.ImageItems(result.Image, listed)...)
 		for index := range items {

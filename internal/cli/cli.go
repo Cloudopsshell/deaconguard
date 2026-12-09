@@ -333,7 +333,7 @@ func runReport(arguments []string, output io.Writer) error {
 // runSBOM prints a scan's software bill of materials as CycloneDX (the
 // default) or SPDX JSON.
 func runSBOM(arguments []string, output io.Writer) error {
-	usage := fmt.Errorf("usage: deaconguard sbom SCAN_ID [--format cyclonedx|spdx]")
+	usage := fmt.Errorf("usage: deaconguard sbom SCAN_ID [--format cyclonedx|spdx|cbom]")
 	id, format := "", sbom.CycloneDX
 	for index := 0; index < len(arguments); index++ {
 		switch argument := arguments[index]; {
@@ -355,7 +355,12 @@ func runSBOM(arguments []string, output io.Writer) error {
 	if err != nil {
 		return err
 	}
-	contents, _, err := sbom.Build(report, format)
+	var contents []byte
+	if format == "cbom" {
+		contents, _, err = sbom.BuildCBOM(report)
+	} else {
+		contents, _, err = sbom.Build(report, format)
+	}
 	if err != nil {
 		return err
 	}
@@ -535,9 +540,11 @@ Scanning:
                                        yara is the advanced antivirus scan; it runs ClamAV too
   deaconguard scan --local [--allow-sudo] [--checks LIST] [--json]   scan this machine without registering it
   deaconguard report REPORT_ID [--json]
-  deaconguard sbom SCAN_ID [--format cyclonedx|spdx]   the scan's software bill of materials (CycloneDX by default)
+  deaconguard sbom SCAN_ID [--format cyclonedx|spdx|cbom]   the scan's software bill of materials (CycloneDX by default);
+                                       cbom: its keys, certificates and key exchanges (CycloneDX 1.6),
+                                       from the Quantum readiness check
   deaconguard image scan IMAGE|PATH [--platform linux/amd64] [--fail-on critical|high|medium|low]
-                         [--ignore-unfixed] [--skip-secrets] [--fail-on-license KIND]
+                         [--ignore-unfixed] [--skip-secrets] [--fail-on-license KIND] [--fail-on-quantum]
                          [--format table|json|sarif|junit|cyclonedx|spdx] [--output FILE]
                                        read an image, without running it, and check it: from its registry
                                        (a login from DEACONGUARD_REGISTRY_USERNAME and _PASSWORD), or a
@@ -546,7 +553,9 @@ Scanning:
                                        that severity, --ignore-unfixed counts only what an update fixes;
                                        also lists secrets left in its layers (masked) and its libraries'
                                        licences; --fail-on-license weak-copyleft, strong-copyleft,
-                                       network-copyleft or not-open-source exits with status 4 too
+                                       network-copyleft or not-open-source exits with status 4 too, as
+                                       does --fail-on-quantum when its OpenSSL or OpenSSH has no
+                                       post-quantum key exchange
   deaconguard config scan PATH... [--fail-on SEVERITY] [--skip RULE,...] [--format table|json|sarif|junit] [--output FILE]
                                        check Dockerfiles and Kubernetes manifests (folders are walked;
                                        - reads helm template or kubectl kustomize output); exits with
@@ -562,16 +571,18 @@ Scanning:
                                        check a Kubernetes cluster through its API, read-only: workloads,
                                        RBAC, namespaces, the version and its CVEs, the API server's
                                        settings, and with --images the images that run
-  deaconguard tls check HOST[:PORT]... [--fail-on SEVERITY] [--format table|json|sarif|junit] [--output FILE]
+  deaconguard tls check HOST[:PORT]... [--fail-on SEVERITY] [--fail-on-quantum] [--format table|json|sarif|junit] [--output FILE]
                                        check TLS services: certificate expiry, trust and name, old
                                        protocols, weak ciphers and keys, post-quantum key exchange
-                                       (handshakes only)
+                                       (handshakes only); --fail-on-quantum exits with status 4 when
+                                       a service has no post-quantum key exchange
   deaconguard net scan TARGET... [--ports default|LIST] [--tls] [--web [--no-paths]] [--concurrency N] [--max-addresses N]
-                         [--fail-on SEVERITY] [--format table|json|sarif|junit] [--output FILE]
+                         [--fail-on SEVERITY] [--fail-on-quantum] [--format table|json|sarif|junit] [--output FILE]
                                        find open ports on addresses, ranges (10.0.0.0/24) or names,
                                        what answers there, and exposed databases, Docker, kubelets or
                                        cleartext logins; --tls also checks TLS services and SSH key
-                                       exchange; --web also checks each web site found;
+                                       exchange (--fail-on-quantum fails on any without a post-quantum
+                                       one); --web also checks each web site found;
                                        scan only networks you own or may test
   deaconguard web check URL... [--no-paths] [--timeout 5s]
                          [--fail-on SEVERITY] [--format table|json|sarif|junit] [--output FILE]

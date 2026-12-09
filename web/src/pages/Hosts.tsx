@@ -29,6 +29,7 @@ import { ScanDialog } from "../components/ScanDialog";
 import { ClusterBadge, NodeBadge, ThisServerBadge, agentOnline, disconnectedText, groupByCluster, shortConnectionLabel } from "../lib/hosts";
 import { RemoveHostDialog } from "./HostDetail";
 import { ReleaseBadge } from "../components/ReleaseSupport";
+import { QuantumBadge, combinedScore } from "../components/QuantumBadge";
 
 export function Hosts() {
   const canEnroll = useCan("admin");
@@ -250,6 +251,11 @@ function HostRow({ host, nodes = [] }: { host: HostSummary; nodes?: HostSummary[
           </p>
         )}
         <ReleaseBadge lifecycle={host.last_report?.lifecycle} onlyProblems className="ml-2" />
+        <QuantumBadge
+          score={cluster ? combinedScore(nodes.map((item) => item.checks?.quantum?.quantum)) : host.checks?.quantum?.quantum}
+          onlyProblems
+          className="ml-2"
+        />
       </Td>
       <Td>
         {host.last_scan ? (

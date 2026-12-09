@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"deaconguard/internal/checks"
+	"deaconguard/internal/pqc"
 	"deaconguard/internal/scan"
 	"deaconguard/internal/store"
 )
@@ -75,6 +76,12 @@ type clusterView struct {
 	Findings    []checks.Finding `json:"findings"`
 	Images      []imageView      `json:"images"`
 	Notes       []string         `json:"notes"`
+	// Quantum adds up the nodes' quantum readiness (1.39.0 and later):
+	// QuantumNodes of the nodes have been checked, QuantumReady of them are
+	// fully post-quantum.
+	Quantum      *pqc.Score `json:"quantum,omitempty"`
+	QuantumNodes int        `json:"quantum_nodes,omitempty"`
+	QuantumReady int        `json:"quantum_ready,omitempty"`
 }
 
 type nodeView struct {
@@ -530,10 +537,22 @@ func buildClusterView(cluster store.HostSummary, hosts []store.HostSummary, imag
 		view.Nodes = append(view.Nodes, row)
 	}
 	missing := 0
+	var scores []pqc.Score
 	for _, node := range view.Nodes {
 		if node.Host == nil {
 			missing++
+			continue
 		}
+		if quantum, ok := node.Host.Checks[checks.Quantum]; ok && quantum.Quantum != nil {
+			scores = append(scores, *quantum.Quantum)
+			if quantum.Quantum.State == pqc.Ready {
+				view.QuantumReady++
+			}
+		}
+	}
+	if len(scores) > 0 {
+		combined := pqc.Combined(scores)
+		view.Quantum, view.QuantumNodes = &combined, len(scores)
 	}
 	if missing > 0 && len(view.Nodes) > 0 {
 		view.Notes = append(view.Notes, fmt.Sprintf("%d of %d nodes have no node agent: their packages and malware aren't checked, and their containers are checked only through their images. Turn on agent.enabled in the Helm chart.", missing, len(view.Nodes)))

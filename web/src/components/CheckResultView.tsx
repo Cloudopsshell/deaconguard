@@ -1,14 +1,15 @@
-import { ChevronRight, Info, ShieldCheck } from "lucide-react";
+import { ChevronRight, FileDown, Info, ShieldCheck } from "lucide-react";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router";
-import type { CheckFinding, CheckId, CheckResult, CryptoInventory } from "../api";
+import { cbomDownloadUrl, type CheckFinding, type CheckId, type CheckResult, type CryptoInventory } from "../api";
 import { checkStatusStyle } from "../lib/checks";
 import { normalizeSeverity, severityOrder } from "../lib/format";
 import { Card, CardHeader, EmptyState, ErrorMessage, SeverityBadge, Table, Td, Th, cx } from "./ui";
 import { ContainersTable } from "./ContainersTable";
+import { QuantumBadge, quantumWords, scoreOf } from "./QuantumBadge";
 
 /** Shows one non-package check: its coverage, notes, and findings. */
-export function CheckResultView({ check, name, result }: { check: CheckId; name: string; result: CheckResult }) {
+export function CheckResultView({ check, name, result, scanId }: { check: CheckId; name: string; result: CheckResult; scanId?: string }) {
   const findings = [...(result.findings ?? [])].sort(
     (a, b) => severityOrder.indexOf(normalizeSeverity(a.severity)) - severityOrder.indexOf(normalizeSeverity(b.severity)),
   );
@@ -52,7 +53,7 @@ export function CheckResultView({ check, name, result }: { check: CheckId; name:
 
       {check === "paths" && <AttackPaths findings={findings} />}
 
-      {check === "quantum" && result.crypto && <CryptoTable crypto={result.crypto} />}
+      {check === "quantum" && result.crypto && <CryptoTable crypto={result.crypto} scanId={scanId} />}
 
       {result.status !== "skipped" && result.status !== "failed" && !containerOpen && (
         <Card>
@@ -161,7 +162,8 @@ function Ready({ ok, yes, no }: { ok: boolean; yes: string; no: string }) {
 }
 
 /** The quantum readiness check's inventory: what offers a post-quantum key exchange, and the keys and certificates to replace later. */
-function CryptoTable({ crypto }: { crypto: CryptoInventory }) {
+function CryptoTable({ crypto, scanId }: { crypto: CryptoInventory; scanId?: string }) {
+  const score = scoreOf(crypto);
   const rows: { name: string; version: string; state: ReactNode }[] = [];
   if (crypto.ssh_server || crypto.openssh) {
     rows.push({
@@ -185,7 +187,31 @@ function CryptoTable({ crypto }: { crypto: CryptoInventory }) {
   const certificates = crypto.certificates ?? [];
   return (
     <Card>
-      <CardHeader title="Cryptography on this machine" description="What offers a post-quantum key exchange, and the keys and certificates to replace once post-quantum ones are issued." />
+      <CardHeader
+        title="Cryptography on this machine"
+        description={
+          <>
+            What offers a post-quantum key exchange, and the keys and certificates to replace once post-quantum ones are issued.
+            {score.state !== "nothing" && (
+              <span className="mt-2 flex flex-wrap items-center gap-2">
+                <QuantumBadge score={score} />
+                <span>{quantumWords(score)}</span>
+              </span>
+            )}
+          </>
+        }
+        action={
+          scanId && (
+            <a
+              href={cbomDownloadUrl(scanId)}
+              title="Cryptography bill of materials: these key exchanges, keys and certificates as CycloneDX 1.6"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-300 ring-inset hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-700 dark:hover:bg-slate-800"
+            >
+              <FileDown className="size-4" aria-hidden /> CBOM (CycloneDX)
+            </a>
+          )
+        }
+      />
       <Table>
         <thead>
           <tr>
