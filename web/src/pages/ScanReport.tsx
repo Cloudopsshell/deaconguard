@@ -61,7 +61,7 @@ export function ScanReport() {
           <div className="mb-6">
             <ReportsPanel scan={scan} />
           </div>
-          <ScanTabs report={report} checks={scan.checks} />
+          <ScanTabs report={report} checks={scan.checks} scanId={scan.id} />
         </>
       )}
     </>
@@ -85,7 +85,7 @@ function SBOMLinks({ scanId }: { scanId: string }) {
 }
 
 /** One tab per check that this scan ran. */
-function ScanTabs({ report, checks }: { report: Report; checks: CheckId[] }) {
+function ScanTabs({ report, checks, scanId }: { report: Report; checks: CheckId[]; scanId: string }) {
   const ran = checkOrder.filter((check) => checks.includes(check));
   const [active, setActive] = useState<CheckId>(ran[0] ?? "packages");
   return (
@@ -117,7 +117,7 @@ function ScanTabs({ report, checks }: { report: Report; checks: CheckId[] }) {
       {active === "packages" ? (
         <ReportBody report={report} />
       ) : report.check_results?.[active] ? (
-        <CheckResultView check={active} name={checkMeta[active].label} result={report.check_results[active]} />
+        <CheckResultView check={active} name={checkMeta[active].label} result={report.check_results[active]} scanId={scanId} />
       ) : (
         <ErrorMessage error="This scan has no result for the check." />
       )}

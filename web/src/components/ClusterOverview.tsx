@@ -18,6 +18,7 @@ import { agentOnline } from "../lib/hosts";
 import { LiveBadge, RuntimeTab } from "./LiveDetection";
 import { ClusterCheckFindings, ClusterVulnerabilities } from "./ClusterFindings";
 import { timeAgo } from "../lib/format";
+import { QuantumBadge, quantumWords } from "./QuantumBadge";
 
 /**
  * A Kubernetes cluster with what it runs beneath it: its namespaces, their
@@ -57,6 +58,15 @@ export function ClusterOverview({ hostId }: { hostId: string }) {
   return (
     <div className="mb-6">
       <SummaryCards view={data} />
+      {data.quantum && data.quantum.state !== "nothing" && (
+        <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+          <span className="font-medium text-slate-900 dark:text-white">Quantum readiness</span>
+          <QuantumBadge score={data.quantum} />
+          <span>
+            {data.quantum_ready} of {data.quantum_nodes} checked {data.quantum_nodes === 1 ? "node" : "nodes"} fully post-quantum · {quantumWords(data.quantum)}
+          </span>
+        </p>
+      )}
       {data.notes.map((note) => (
         <p key={note} className="mt-3 flex gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600 ring-1 ring-slate-200 ring-inset dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-800">
           <Info className="mt-0.5 size-4 shrink-0 text-slate-400" aria-hidden />
@@ -593,6 +603,7 @@ function NodeTable({ view }: { view: ClusterView }) {
               <Td className="text-xs text-slate-600 dark:text-slate-300">
                 {node.os_image}
                 <p className="text-slate-500 dark:text-slate-400">{[node.kernel && `kernel ${node.kernel}`, node.runtime].filter(Boolean).join(" · ")}</p>
+                <QuantumBadge score={node.host?.checks?.quantum?.quantum} className="mt-1" />
               </Td>
               <Td className="text-xs">
                 {node.host ? (

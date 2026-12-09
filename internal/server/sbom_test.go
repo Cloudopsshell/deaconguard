@@ -67,3 +67,33 @@ func TestSBOMDownload(t *testing.T) {
 		t.Errorf("scan without inventory = %d %s", missing.Code, missing.Body.String())
 	}
 }
+
+func TestCBOMDownload(t *testing.T) {
+	s := newTestServer(t, nil)
+	host := decode[store.Host](t, request(t, s, http.MethodPost, "/api/hosts", map[string]any{"transport": "local"}))
+	scan, err := store.CreateScan(host, []string{"quantum"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.CompleteScan(scan.ID, map[string]any{
+		"host_id": host.ID, "address": "web-01", "os": "Ubuntu 24.04 LTS", "scanned_at": "2026-12-09T10:00:00Z", "checks_run": []any{"quantum"},
+		"check_results": map[string]any{"quantum": map[string]any{"status": "completed", "findings": []any{}, "crypto": map[string]any{
+			"openssl": "3.5.1", "openssl_ml_kem": true, "ssh_server": true, "ssh_kex": []any{"mlkem768x25519-sha256"}, "ssh_post_quantum": []any{"mlkem768x25519-sha256"},
+			"host_keys": []any{map[string]any{"path": "/etc/ssh/ssh_host_ed25519_key.pub", "algorithm": "ssh-ed25519"}},
+		}}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	cbom := request(t, s, http.MethodGet, "/api/scans/"+scan.ID+"/cbom", nil)
+	if cbom.Code != http.StatusOK || cbom.Header().Get("Content-Type") != "application/vnd.cyclonedx+json" ||
+		!strings.Contains(cbom.Header().Get("Content-Disposition"), "deaconguard-web-01-20261209-100000.cbom.json") ||
+		!strings.Contains(cbom.Body.String(), `"assetType": "protocol"`) || !strings.Contains(cbom.Body.String(), `"nistQuantumSecurityLevel": 3`) {
+		t.Fatalf("CBOM = %d %v %s", cbom.Code, cbom.Header(), cbom.Body.String())
+	}
+	other, _ := store.CreateScan(host, []string{store.CheckPackages})
+	store.CompleteScan(other.ID, map[string]any{"host_id": host.ID, "findings": []any{}})
+	if missing := request(t, s, http.MethodGet, "/api/scans/"+other.ID+"/cbom", nil); missing.Code != http.StatusNotFound ||
+		!strings.Contains(missing.Body.String(), "Quantum readiness") {
+		t.Errorf("scan without the check = %d %s", missing.Code, missing.Body.String())
+	}
+}

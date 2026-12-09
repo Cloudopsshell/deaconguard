@@ -780,7 +780,7 @@ function CheckTab({ host, check, onRun }: { host: HostDetailData; check: CheckId
       {check === "packages" ? (
         <ReportBody report={data.report} />
       ) : data.report.check_results?.[check] ? (
-        <CheckResultView check={check} name={checkMeta[check].label} result={data.report.check_results[check]} />
+        <CheckResultView check={check} name={checkMeta[check].label} result={data.report.check_results[check]} scanId={scanId} />
       ) : (
         <ErrorMessage error="This scan has no result for the check." />
       )}

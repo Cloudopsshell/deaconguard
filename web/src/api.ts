@@ -402,6 +402,10 @@ export interface ClusterView {
   findings: CheckFinding[];
   images: ClusterImageView[];
   notes: string[];
+  /** The nodes' quantum readiness added up (1.39.0 and later). */
+  quantum?: QuantumScore;
+  quantum_nodes?: number;
+  quantum_ready?: number;
 }
 
 export interface NewTokenInput {
@@ -808,6 +812,8 @@ export type SBOMFormat = "cyclonedx" | "spdx";
 
 /** A scan's software bill of materials: every OS package and application library it found. */
 export const sbomDownloadUrl = (scanId: string, format: SBOMFormat) => `/api/scans/${scanId}/sbom?format=${format}`;
+/** The scan's cryptography bill of materials (CycloneDX 1.6), from its quantum readiness check. */
+export const cbomDownloadUrl = (scanId: string) => `/api/scans/${scanId}/cbom`;
 
 export interface CheckSummary {
   check: CheckId;
@@ -820,6 +826,18 @@ export interface CheckSummary {
   severity: SeverityCounts;
   /** Set for the package check. */
   fixes?: FixSummary;
+  /** Set for the quantum readiness check (1.39.0 and later). */
+  quantum?: QuantumScore;
+}
+
+/** A machine's quantum readiness: how many of the key exchanges it offers (SSH server, OpenSSL) are post-quantum. */
+export interface QuantumScore {
+  ready: number;
+  total: number;
+  keys: number;
+  certificates: number;
+  state: "ready" | "partly" | "not_ready" | "nothing";
+  percent: number;
 }
 
 export interface HostSummary extends Host {

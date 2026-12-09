@@ -61,7 +61,7 @@ To see what the internet sees, scan your public addresses and names from a machi
 deaconguard net scan shop.example.com 203.0.113.10 --tls --fail-on high --format sarif --output exposure.sarif
 ```
 
-Anything the scan finds that you didn't mean to publish is open to everyone. `--fail-on`, `--skip`, `--format` and `--output` work as for [pipelines](./ci-cd.md), so the check can run on a schedule in CI and fail when something new appears.
+Anything the scan finds that you didn't mean to publish is open to everyone. `--fail-on`, `--skip`, `--format` and `--output` work as for [pipelines](./ci-cd.md), so the check can run on a schedule in CI and fail when something new appears. From 1.39.0, `--fail-on-quantum` (with `--tls`, and on `tls check`) also exits with status 4 when a TLS service or SSH server has no [post-quantum key exchange](./quantum.md#stop-a-build-that-isnt-ready), whatever `--fail-on` says.
 
 ## Web sites
 

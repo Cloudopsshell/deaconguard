@@ -38,6 +38,18 @@ func TestClusterViewPutsNodesAndPodsUnderTheCluster(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Its quantum readiness: SSH post-quantum, OpenSSL not.
+	quantum, err := store.CreateScan(node, []string{"quantum"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.CompleteScan(quantum.ID, map[string]any{"checks_run": []string{"quantum"}, "check_results": map[string]any{
+		"quantum": map[string]any{"status": "completed", "findings": []any{}, "crypto": map[string]any{"openssl": "3.0.13", "ssh_server": true,
+			"ssh_kex": []string{"mlkem768x25519-sha256"}, "ssh_post_quantum": []string{"mlkem768x25519-sha256"}}},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+
 	queued := do(t, s, call{method: http.MethodPost, path: "/api/hosts/" + clusterID + "/scans", cookie: cookie, body: map[string]any{"checks": []string{"kubernetes"}}})
 	if queued.Code != http.StatusAccepted {
 		t.Fatalf("scan: %d %s", queued.Code, queued.Body.String())
@@ -77,6 +89,9 @@ func TestClusterViewPutsNodesAndPodsUnderTheCluster(t *testing.T) {
 	}
 	if len(view.Nodes) != 2 || view.Nodes[0].Host == nil || view.Nodes[0].Host.ID != nodeID || view.Nodes[0].Pods != 1 || view.Nodes[1].Host != nil {
 		t.Fatalf("nodes: %+v", view.Nodes)
+	}
+	if view.Quantum == nil || view.Quantum.Ready != 1 || view.Quantum.Total != 2 || view.QuantumNodes != 1 || view.QuantumReady != 0 {
+		t.Errorf("quantum: %+v, %d nodes, %d ready", view.Quantum, view.QuantumNodes, view.QuantumReady)
 	}
 	if len(view.Notes) != 1 || !strings.Contains(view.Notes[0], "1 of 2 nodes have no node agent") {
 		t.Errorf("notes: %v", view.Notes)

@@ -297,3 +297,48 @@ func TestHostKeys(t *testing.T) {
 		t.Fatalf("after: %+v", found)
 	}
 }
+
+func TestQuantumScoreIsSavedWithTheCheck(t *testing.T) {
+	withTempDataDir(t)
+	host := addTestHost(t, "q.example", TransportLocal)
+	scan, err := CreateScan(host, []string{"quantum"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := CompleteScan(scan.ID, map[string]any{
+		"host_id": host.ID, "checks_run": []any{"quantum"},
+		"check_results": map[string]any{"quantum": map[string]any{
+			"status": "completed", "summary": "1 finding",
+			"findings": []any{map[string]any{"rule": "quantum.openssl", "severity": "LOW", "title": "OpenSSL has no post-quantum key exchange"}},
+			"crypto": map[string]any{
+				"openssl": "3.0.13", "openssl_ml_kem": false, "ssh_server": true,
+				"ssh_kex": []any{"mlkem768x25519-sha256", "curve25519-sha256"}, "ssh_post_quantum": []any{"mlkem768x25519-sha256"},
+				"host_keys":    []any{map[string]any{"path": "/etc/ssh/ssh_host_ed25519_key.pub", "algorithm": "ssh-ed25519"}},
+				"certificates": []any{map[string]any{"path": "/etc/nginx/a.crt"}, map[string]any{"path": "/etc/nginx/b.crt"}},
+			},
+		}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	summaries, err := HostSummaries()
+	if err != nil || len(summaries) != 1 {
+		t.Fatalf("HostSummaries() = %+v, %v", summaries, err)
+	}
+	score := summaries[0].Checks["quantum"].Quantum
+	if score == nil || score.Ready != 1 || score.Total != 2 || score.State != "partly" || score.Keys != 1 || score.Certificates != 2 {
+		t.Fatalf("quantum score = %+v", score)
+	}
+	// Other checks have none.
+	other, err := CreateScan(host, []string{"config"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := CompleteScan(other.ID, map[string]any{"host_id": host.ID, "checks_run": []any{"config"},
+		"check_results": map[string]any{"config": map[string]any{"status": "completed", "findings": []any{}}}}); err != nil {
+		t.Fatal(err)
+	}
+	summaries, _ = HostSummaries()
+	if summaries[0].Checks["config"].Quantum != nil || summaries[0].Checks["quantum"].Quantum == nil {
+		t.Fatalf("checks = %+v", summaries[0].Checks)
+	}
+}

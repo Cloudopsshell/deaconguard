@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"deaconguard/internal/lifecycle"
+	"deaconguard/internal/pqc"
 	"deaconguard/internal/runstate"
 )
 
@@ -608,6 +609,8 @@ type CheckSummary struct {
 	Severity     SeverityCounts `json:"severity"`
 	// Fixes is set for the package check.
 	Fixes *FixSummary `json:"fixes,omitempty"`
+	// Quantum is set for the quantum readiness check (1.39.0 and later).
+	Quantum *pqc.Score `json:"quantum,omitempty"`
 }
 
 // HostSummaries lists registered hosts with their newest scan attempt and
@@ -687,7 +690,7 @@ func HostSummaries() ([]HostSummary, error) {
 
 func latestChecks(db *sql.DB, hostID string) (map[string]CheckSummary, error) {
 	rows, err := db.Query(`SELECT c.check_id, c.scan_id, s.started_at, c.status, c.privileged, c.summary, c.finding_count,
-		c.critical, c.high, c.medium, c.low, c.unknown, c.fix_summary
+		c.critical, c.high, c.medium, c.low, c.unknown, c.fix_summary, c.quantum
 		FROM scan_checks c JOIN scans s ON s.id = c.scan_id
 		WHERE s.host_id = ? AND s.status = ? ORDER BY s.started_at DESC, s.rowid DESC`, hostID, ScanSucceeded)
 	if err != nil {
@@ -697,13 +700,19 @@ func latestChecks(db *sql.DB, hostID string) (map[string]CheckSummary, error) {
 	checks := make(map[string]CheckSummary)
 	for rows.Next() {
 		var item CheckSummary
-		var fixSummary string
+		var fixSummary, quantum string
 		if err := rows.Scan(&item.Check, &item.ScanID, &item.ScannedAt, &item.Status, &item.Privileged, &item.Summary,
 			&item.FindingCount, &item.Severity.Critical, &item.Severity.High, &item.Severity.Medium, &item.Severity.Low,
-			&item.Severity.Unknown, &fixSummary); err != nil {
+			&item.Severity.Unknown, &fixSummary, &quantum); err != nil {
 			return nil, err
 		}
 		item.Fixes = decodeFixSummary(fixSummary)
+		if quantum != "" {
+			var score pqc.Score
+			if json.Unmarshal([]byte(quantum), &score) == nil {
+				item.Quantum = &score
+			}
+		}
 		if _, seen := checks[item.Check]; !seen {
 			checks[item.Check] = item
 		}
@@ -1014,6 +1023,31 @@ type checkResultRecord struct {
 		Detail   string `json:"detail"`
 		Evidence string `json:"evidence"`
 	} `json:"findings"`
+	Crypto *struct {
+		OpenSSL        string            `json:"openssl"`
+		OpenSSLMLKEM   bool              `json:"openssl_ml_kem"`
+		SSHServer      bool              `json:"ssh_server"`
+		SSHKex         []string          `json:"ssh_kex"`
+		SSHPostQuantum []string          `json:"ssh_post_quantum"`
+		HostKeys       []json.RawMessage `json:"host_keys"`
+		Certificates   []json.RawMessage `json:"certificates"`
+	} `json:"crypto"`
+}
+
+// quantumScore is the score of a quantum readiness result, as JSON, or ""
+// for any other check.
+func quantumScore(result checkResultRecord) string {
+	c := result.Crypto
+	if c == nil {
+		return ""
+	}
+	score := pqc.ScoreOf(pqc.Measured{SSHServer: c.SSHServer, SSHKnown: len(c.SSHKex) > 0, SSHPostQuantum: len(c.SSHPostQuantum) > 0,
+		OpenSSL: c.OpenSSL != "", OpenSSLMLKEM: c.OpenSSLMLKEM, Keys: len(c.HostKeys), Certificates: len(c.Certificates)})
+	encoded, err := json.Marshal(score)
+	if err != nil {
+		return ""
+	}
+	return string(encoded)
 }
 
 func insertCheckResults(tx *sql.Tx, id string, report map[string]any, packageCounts SeverityCounts, packageFindings, unsupported int, fixSummary string) error {
@@ -1058,9 +1092,9 @@ func insertCheckResults(tx *sql.Tx, id string, report map[string]any, packageCou
 			return err
 		}
 		if _, err := tx.Exec(`INSERT INTO scan_checks (scan_id, check_id, status, privileged, summary, notes, error,
-			finding_count, critical, high, medium, low, unknown) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			finding_count, critical, high, medium, low, unknown, quantum) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			id, check, result.Status, result.Privileged, result.Summary, string(notes), result.Error, len(result.Findings),
-			counts.Critical, counts.High, counts.Medium, counts.Low, counts.Unknown); err != nil {
+			counts.Critical, counts.High, counts.Medium, counts.Low, counts.Unknown, quantumScore(result)); err != nil {
 			return err
 		}
 	}

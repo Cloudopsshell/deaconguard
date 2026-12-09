@@ -109,6 +109,8 @@ deaconguard sbom SCAN_ID --format spdx > web-01.spdx.json
 
 or through the [API](../reference/api.md): `GET /api/scans/{id}/sbom?format=cyclonedx` (or `spdx`).
 
+From 1.39.0, a scan with the Quantum readiness check also has a **cryptography bill of materials**: its key exchanges, keys and certificates, as CycloneDX 1.6. Choose **CBOM (CycloneDX)** on the check's tab, run `deaconguard sbom SCAN_ID --format cbom`, or call `GET /api/scans/{id}/cbom`. See [Quantum readiness](./quantum.md#cryptography-bill-of-materials-cbom).
+
 | Format | Version | File |
 | --- | --- | --- |
 | CycloneDX | 1.6, JSON | `deaconguard-HOST-DATE.cdx.json` |

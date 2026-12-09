@@ -18,8 +18,8 @@ import (
 
 const (
 	netUsage = "usage: deaconguard net scan TARGET... [--ports default|LIST] [--tls] [--web [--no-paths]] [--concurrency N] [--timeout 2s] [--max-addresses 4096]\n" +
-		"                             [--fail-on SEVERITY] [--skip RULE,...] [--format table|json|sarif|junit] [--output FILE]"
-	tlsUsage = "usage: deaconguard tls check HOST[:PORT]... [--fail-on SEVERITY] [--skip RULE,...] [--format table|json|sarif|junit] [--output FILE]"
+		"                             [--fail-on SEVERITY] [--fail-on-quantum] [--skip RULE,...] [--format table|json|sarif|junit] [--output FILE]"
+	tlsUsage = "usage: deaconguard tls check HOST[:PORT]... [--fail-on SEVERITY] [--fail-on-quantum] [--skip RULE,...] [--format table|json|sarif|junit] [--output FILE]"
 	webUsage = "usage: deaconguard web check URL... [--no-paths] [--timeout 5s] [--fail-on SEVERITY] [--skip RULE,...] [--format table|json|sarif|junit] [--output FILE]"
 )
 
@@ -86,8 +86,13 @@ func runTLS(arguments []string, output, diagnostics io.Writer) error {
 	}
 	flags := reportFlags{format: "table", skip: map[string]bool{}}
 	var targets []string
+	failQuantum := false
 	rest := arguments[1:]
 	for index := 0; index < len(rest); index++ {
+		if rest[index] == "--fail-on-quantum" {
+			failQuantum = true
+			continue
+		}
 		if ok, err := flags.parse(rest[index], argumentValue(rest, &index)); err != nil {
 			return err
 		} else if ok {
@@ -139,7 +144,7 @@ func runTLS(arguments []string, output, diagnostics io.Writer) error {
 	findings = skipRules(findings, flags.skip)
 	return writeFindings(findingsReport{
 		findings: findings, notes: notes, document: map[string]any{"tls": infos, "findings": findings, "notes": notes},
-		suite: strings.Join(targets, " "), summary: fmt.Sprintf("Checked TLS on %d of %d", len(infos), len(targets)),
+		suite: strings.Join(targets, " "), summary: fmt.Sprintf("Checked TLS on %d of %d", len(infos), len(targets)), failQuantum: failQuantum,
 	}, flags.format, flags.output, flags.failOn, output, diagnostics)
 }
 
@@ -151,11 +156,15 @@ func runNet(arguments []string, output, diagnostics io.Writer) error {
 	}
 	flags := reportFlags{format: "table", skip: map[string]bool{}}
 	options := netscan.Options{Concurrency: 64, Timeout: 2 * time.Second}
-	maxAddresses, portSpec, noPaths := 4096, "", false
+	maxAddresses, portSpec, noPaths, failQuantum := 4096, "", false, false
 	var arguments2 []string
 	rest := arguments[1:]
 	for index := 0; index < len(rest); index++ {
 		argument := rest[index]
+		if argument == "--fail-on-quantum" {
+			failQuantum = true
+			continue
+		}
 		value := argumentValue(rest, &index)
 		if ok, err := flags.parse(argument, value); err != nil {
 			return err
@@ -201,6 +210,9 @@ func runNet(arguments []string, output, diagnostics io.Writer) error {
 	}
 	if len(arguments2) == 0 {
 		return errors.New(netUsage)
+	}
+	if failQuantum && !options.TLS {
+		return errors.New("--fail-on-quantum goes with --tls, which checks each service's key exchange")
 	}
 	if noPaths {
 		if !options.Web {
@@ -250,7 +262,7 @@ func runNet(arguments []string, output, diagnostics io.Writer) error {
 	return writeFindings(findingsReport{
 		findings: result.Findings, notes: result.Notes, document: result, suite: strings.Join(arguments2, " "),
 		summary: fmt.Sprintf("Scanned %d %s: %d with open ports, %d open %s", result.Addresses, pluralWord(result.Addresses, "address", "addresses"),
-			len(result.Hosts), open, pluralWord(open, "port", "ports")),
+			len(result.Hosts), open, pluralWord(open, "port", "ports")), failQuantum: failQuantum,
 	}, flags.format, flags.output, flags.failOn, output, diagnostics)
 }
 
