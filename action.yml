@@ -1,5 +1,5 @@
 name: DeaconGuard scan
-description: Check a container image, Dockerfiles and Kubernetes manifests, or a project's files for vulnerabilities, risky settings and leaked secrets, without running anything.
+description: Check a container image, Dockerfiles, Kubernetes manifests, Terraform and CloudFormation, or a project's files for vulnerabilities, risky settings and leaked secrets, without running anything.
 author: CloudOpsShell
 branding:
   icon: shield
@@ -7,7 +7,7 @@ branding:
 
 inputs:
   scan:
-    description: "image: check an image (in a registry, a docker save archive, an OCI layout or a folder). config: check Dockerfiles and Kubernetes manifests. secrets: look for passwords, keys and tokens in the files and folders given as target."
+    description: "image: check an image (in a registry, a docker save archive, an OCI layout or a folder). config: check Dockerfiles, Kubernetes manifests, Terraform and CloudFormation. secrets: look for passwords, keys and tokens in the files and folders given as target."
     default: image
   target:
     description: "The image (nginx:1.27, ghcr.io/acme/shop:4.2, shop.tar, oci:layout, dir:.), or for config and secrets the files and folders to check, separated by spaces."

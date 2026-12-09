@@ -174,8 +174,22 @@ jobs:
           version: installed
           cache: "false"
 
+      # Terraform with a public bucket and SSH open to the internet must fail.
+      - name: Terraform with high findings fails
+        id: terraform
+        continue-on-error: true
+        uses: ./
+        with:
+          scan: config
+          target: internal/iac/testdata/terraform/shop
+          fail-on: high
+          output: terraform.sarif
+          version: installed
+          cache: "false"
+
       - name: The reports were written
         env:
+          TERRAFORM_STATUS: ${{ steps.terraform.outputs.status }}
           CONFIG_STATUS: ${{ steps.config.outputs.status }}
           CONFIG_SUMMARY: ${{ steps.config.outputs.summary }}
           IMAGE_SUMMARY: ${{ steps.image.outputs.summary }}
@@ -184,6 +198,7 @@ jobs:
         run: |
           # alpine:3.22 has OpenSSL 3.5; ubuntu:24.04 fails fail-on-quantum.
           [ "$IMAGE_STATUS" = "0" ] && [ "$QUANTUM_STATUS" = "4" ]
+          [ "$TERRAFORM_STATUS" = "4" ] && grep -q 'DG-AWS-003' terraform.sarif
           # Both checks put what they found on the run's Summary page.
           [ "$CONFIG_SUMMARY" = "true" ] && [ "$IMAGE_SUMMARY" = "true" ]
           grep -q '"version": "2.1.0"' config.sarif

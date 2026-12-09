@@ -19,12 +19,13 @@ const configUsage = "usage: deaconguard config scan PATH... [--fail-on critical|
 
 var configFormats = []string{"table", "json", "sarif", "junit"}
 
-// runConfig handles `deaconguard config scan`: it checks Dockerfiles and
-// Kubernetes manifests as text, before anything is built or deployed.
+// runConfig handles `deaconguard config scan`: it checks Dockerfiles,
+// Kubernetes manifests, Terraform and CloudFormation as text, before
+// anything is built or deployed.
 func runConfig(arguments []string, input io.Reader, output, diagnostics io.Writer) error {
 	if len(arguments) == 1 && arguments[0] == "rules" {
 		for _, rule := range iac.Rules() {
-			fmt.Fprintf(output, "%-11s %-8s %s (%s)\n", rule.ID, rule.Severity, rule.Title, rule.Source)
+			fmt.Fprintf(output, "%-12s %-8s %s (%s)\n", rule.ID, rule.Severity, rule.Title, rule.Source)
 		}
 		return nil
 	}
@@ -107,7 +108,7 @@ func runConfig(arguments []string, input io.Reader, output, diagnostics io.Write
 	return writeFindings(findingsReport{
 		findings: result.Findings, notes: result.Notes, document: result, suite: strings.Join(paths, " "),
 		summary:  fmt.Sprintf("Checked %d %s", len(result.Files), pluralWord(len(result.Files), "file", "files")),
-		withLine: true, summaryFile: summaryFile, heading: "Dockerfiles and manifests in " + strings.Join(paths, ", "),
+		withLine: true, summaryFile: summaryFile, heading: "Configuration files in " + strings.Join(paths, ", "),
 	}, format, outputFile, failOn, output, diagnostics)
 }
 

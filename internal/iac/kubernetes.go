@@ -192,6 +192,10 @@ func checkManifests(file string, data []byte) ([]Finding, []string) {
 		if document.Kind == yaml.DocumentNode && len(document.Content) > 0 {
 			object = document.Content[0]
 		}
+		if isCloudFormation(object) {
+			findings = append(findings, checkCloudFormation(file, object, data)...)
+			continue
+		}
 		findings = append(findings, checkObject(file, object)...)
 	}
 	return findings, nil

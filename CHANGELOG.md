@@ -8,6 +8,12 @@ upgrade notes.
 
 ## [Unreleased]
 
+## [1.40.0] - 2026-12-09
+
+### Added
+
+- **Terraform and CloudFormation in `config scan`.** Terraform folders (`.tf`, `.tf.json`, with variables' defaults, `terraform.tfvars`, `*.auto.tfvars` and `locals` filled in), saved plans from `terraform show -json`, and CloudFormation templates in YAML or JSON are checked for the mistakes that most often expose a cloud account: S3 and Cloud Storage buckets open to everyone, S3 public access blocks turned off, security groups, firewall rules and network security rules that open SSH, RDP, a database port or every port to the internet, unencrypted EBS, RDS, EFS and ElastiCache storage, IAM policies that allow every action, or all of a service's, on every resource, roles anyone can assume, public databases, IMDSv1, EKS APIs open to the internet, old TLS and plain HTTP on Azure storage, and passwords written in the template. 18 rules, `DG-AWS-*`, `DG-GCP-*`, `DG-AZ-*` and `DG-CLOUD-001`; a value only known when Terraform runs is never reported. The same output formats, `--fail-on`, `--skip`, and `# deaconguard:ignore` comments; the GitHub Action and the GitLab template check them with `scan: config`. Terraform is read by DeaconGuard's own reader; nothing is downloaded, run or sent to a cloud account.
+
 ## [1.39.0] - 2026-12-09
 
 ### Added

@@ -275,7 +275,7 @@ func TestScanWalksFolders(t *testing.T) {
 	if err != nil || len(stdin.Findings) == 0 || stdin.Findings[0].File != "-" {
 		t.Errorf("stdin: %+v %v", stdin, err)
 	}
-	if len(Rules()) != len(dockerfileRules)+len(kubernetesRules) {
+	if len(Rules()) != len(dockerfileRules)+len(kubernetesRules)+len(cloudRules) {
 		t.Error("Rules")
 	}
 }
