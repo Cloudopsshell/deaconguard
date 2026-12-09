@@ -54,6 +54,8 @@ func Run(arguments []string, input io.Reader, output, diagnostics io.Writer) int
 		err = runImage(arguments[1:], input, output, diagnostics)
 	case "config":
 		err = runConfig(arguments[1:], input, output, diagnostics)
+	case "secrets":
+		err = runSecrets(arguments[1:], output, diagnostics)
 	case "kube":
 		err = runKube(arguments[1:], output, diagnostics)
 	case "net":
@@ -257,7 +259,7 @@ func runScan(arguments []string, input io.Reader, output, diagnostics io.Writer)
 			continue
 		}
 		if index+1 >= len(arguments) {
-			return fmt.Errorf("--checks requires a comma-separated list such as packages,libraries,containers,integrity,malware,config,changes,paths,hardening,antivirus (add yara for the advanced antivirus scan)")
+			return fmt.Errorf("--checks requires a comma-separated list such as packages,libraries,containers,integrity,malware,config,changes,paths,secrets,hardening,antivirus (add yara for the advanced antivirus scan)")
 		}
 		index++
 		selected = strings.Split(arguments[index], ",")
@@ -529,23 +531,32 @@ Scanning:
   deaconguard host list                  with agent versions; marks agents to upgrade
   deaconguard host sudo HOST_ID on|off
   deaconguard host remove HOST_ID        for an agent host, also revokes its agent
-  deaconguard scan HOST_ID [--checks packages,libraries,containers,integrity,malware,config,changes,paths,hardening,antivirus,yara] [--json]
+  deaconguard scan HOST_ID [--checks packages,libraries,containers,integrity,malware,config,changes,paths,secrets,hardening,antivirus,yara] [--json]
                                        yara is the advanced antivirus scan; it runs ClamAV too
   deaconguard scan --local [--allow-sudo] [--checks LIST] [--json]   scan this machine without registering it
   deaconguard report REPORT_ID [--json]
   deaconguard sbom SCAN_ID [--format cyclonedx|spdx]   the scan's software bill of materials (CycloneDX by default)
   deaconguard image scan IMAGE|PATH [--platform linux/amd64] [--fail-on critical|high|medium|low]
-                         [--ignore-unfixed] [--format table|json|sarif|junit|cyclonedx|spdx] [--output FILE]
+                         [--ignore-unfixed] [--skip-secrets] [--fail-on-license KIND]
+                         [--format table|json|sarif|junit|cyclonedx|spdx] [--output FILE]
                                        read an image, without running it, and check it: from its registry
                                        (a login from DEACONGUARD_REGISTRY_USERNAME and _PASSWORD), or a
                                        docker save archive, an OCI layout, or a folder (docker-archive:,
                                        oci:, dir: say which); --fail-on exits with status 4 at or above
-                                       that severity, --ignore-unfixed counts only what an update fixes
+                                       that severity, --ignore-unfixed counts only what an update fixes;
+                                       also lists secrets left in its layers (masked) and its libraries'
+                                       licences; --fail-on-license weak-copyleft, strong-copyleft,
+                                       network-copyleft or not-open-source exits with status 4 too
   deaconguard config scan PATH... [--fail-on SEVERITY] [--skip RULE,...] [--format table|json|sarif|junit] [--output FILE]
                                        check Dockerfiles and Kubernetes manifests (folders are walked;
                                        - reads helm template or kubectl kustomize output); exits with
                                        status 4 at or above --fail-on
   deaconguard config rules             list the rules
+  deaconguard secrets scan PATH... [--fail-on SEVERITY] [--skip RULE,...] [--format table|json|sarif|junit] [--output FILE]
+                                       look for passwords, private keys and tokens in a project's files,
+                                       shown masked; .git, node_modules, vendor and test folders are
+                                       skipped; "deaconguard:ignore" on a line skips it
+  deaconguard secrets rules            list the rules
   deaconguard kube scan [--kubeconfig FILE] [--context NAME] [--include-system] [--images]
                          [--fail-on SEVERITY] [--skip RULE,...] [--format table|json|sarif|junit] [--output FILE]
                                        check a Kubernetes cluster through its API, read-only: workloads,

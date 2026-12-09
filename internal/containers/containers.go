@@ -24,6 +24,7 @@ import (
 	"deaconguard/internal/inventory"
 	"deaconguard/internal/libraries"
 	"deaconguard/internal/local"
+	"deaconguard/internal/secrets"
 )
 
 // Limits keep a machine with many large containers within what an agent
@@ -106,6 +107,11 @@ type Inventory struct {
 	RPMQuery     string            `json:"rpm_query,omitempty"`
 	APKInstalled string            `json:"apk_installed,omitempty"`
 	Libraries    *libraries.Result `json:"libraries,omitempty"`
+	// Secrets are the passwords, keys and tokens found in an image's
+	// files, masked, with the layer each is in (1.37.0 and later);
+	// SecretFiles counts the files read for them.
+	Secrets     []secrets.Finding `json:"secrets,omitempty"`
+	SecretFiles int               `json:"secret_files,omitempty"`
 	// Notes say what couldn't be read, such as a distroless image's missing
 	// package database.
 	Notes []string `json:"notes,omitempty"`

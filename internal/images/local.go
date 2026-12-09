@@ -19,6 +19,7 @@ import (
 
 	"deaconguard/internal/containers"
 	"deaconguard/internal/gobinary"
+	"deaconguard/internal/secrets"
 )
 
 // Local images: a `docker save` archive, an OCI image layout (a folder or a
@@ -402,6 +403,7 @@ func readLayers(ctx context.Context, files archive, title string, resolved Resol
 	inventory := containers.ReadFS(fsys, containers.Container{
 		ID: resolved.Digest, Name: title, Image: title, ImageID: resolved.Digest, Runtime: "local",
 	})
+	fsys.addSecrets(&inventory)
 	if skipped > 0 {
 		inventory.Notes = append(inventory.Notes, fmt.Sprintf("%d files were larger than DeaconGuard reads, or over the limit of files, and were skipped", skipped))
 	}
@@ -433,6 +435,8 @@ func readFolder(ctx context.Context, root, platform string, say func(string, ...
 	layer := layerFiles{Files: map[string][]byte{}, Links: map[string]string{}}
 	entries := 0
 	var restricted []string
+	var found secrets.Collector
+	secretBytes := 0
 	err := filepath.WalkDir(root, func(full string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return nil // unreadable: left out
@@ -468,6 +472,14 @@ func readFolder(ctx context.Context, root, platform string, say func(string, ...
 			return nil
 		}
 		wanted, limit := wantedFile(name)
+		if entry.Type().IsRegular() {
+			if info, err := entry.Info(); err == nil && secrets.Wanted(name, info.Size()) && secretBytes+int(info.Size()) <= maxSecretBytes {
+				if data, err := os.ReadFile(full); err == nil && !(len(data) >= 4 && gobinary.Executable(data[:4])) {
+					secretBytes += len(data)
+					found.Add(name, data, 0)
+				}
+			}
+		}
 		if !wanted {
 			if entry.Type().IsRegular() && len(layer.Files) < maxFiles {
 				if info, err := entry.Info(); err == nil && info.Mode().Perm()&0o111 != 0 && info.Size() >= 1024 && info.Size() <= gobinary.MaxProgramBytes {
@@ -505,6 +517,7 @@ func readFolder(ctx context.Context, root, platform string, say func(string, ...
 	if err != nil {
 		return containers.Inventory{}, Resolved{}, err
 	}
+	layer.Secrets, layer.SecretFiles, layer.SecretsLeftOut = found.Findings, found.Files, found.Dropped
 	fsys := newFileSystem()
 	fsys.apply(layer)
 	title := filepath.Base(filepath.Clean(root))
@@ -512,6 +525,7 @@ func readFolder(ctx context.Context, root, platform string, say func(string, ...
 		title = abs
 	}
 	inventory := containers.ReadFS(fsys, containers.Container{Name: title, Image: title, Runtime: "local"})
+	fsys.addSecrets(&inventory)
 	if layer.Skipped > 0 {
 		inventory.Notes = append(inventory.Notes, fmt.Sprintf("%d files were larger than DeaconGuard reads, or over the limit of files, and were skipped", layer.Skipped))
 	}

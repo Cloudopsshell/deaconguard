@@ -16,6 +16,8 @@ import (
 	"deaconguard/internal/ciout"
 	"deaconguard/internal/containers"
 	"deaconguard/internal/images"
+	"deaconguard/internal/libraries"
+	"deaconguard/internal/licenses"
 	"deaconguard/internal/sbom"
 	"deaconguard/internal/scan"
 )
@@ -23,7 +25,8 @@ import (
 // errFindings makes `image scan --fail-on` exit with status 4.
 var errFindings = errors.New("findings at or above the --fail-on severity")
 
-const imageUsage = "usage: deaconguard image scan IMAGE|PATH [--platform linux/amd64] [--fail-on critical|high|medium|low] [--ignore-unfixed] " +
+const imageUsage = "usage: deaconguard image scan IMAGE|PATH [--platform linux/amd64] [--fail-on critical|high|medium|low] [--ignore-unfixed] [--skip-secrets] " +
+	"[--fail-on-license weak-copyleft|strong-copyleft|network-copyleft|not-open-source] " +
 	"[--format table|json|sarif|junit|cyclonedx|spdx] [--output FILE] [--summary FILE]"
 
 // Output formats of `image scan`.
@@ -41,7 +44,8 @@ func runImage(arguments []string, input io.Reader, output, diagnostics io.Writer
 	if runtime.GOOS != "linux" || (runtime.GOARCH != "amd64" && runtime.GOARCH != "arm64") {
 		platform = "linux/amd64"
 	}
-	reference, failOn, format, outputFile, summaryFile, ignoreUnfixed := "", "", "table", "", "", false
+	reference, failOn, format, outputFile, summaryFile, ignoreUnfixed, skipSecrets := "", "", "table", "", "", false, false
+	failOnLicense := ""
 	rest := arguments[1:]
 	for index := 0; index < len(rest); index++ {
 		argument := rest[index]
@@ -60,6 +64,17 @@ func runImage(arguments []string, input io.Reader, output, diagnostics io.Writer
 			format = "json"
 		case argument == "--ignore-unfixed":
 			ignoreUnfixed = true
+		case argument == "--skip-secrets":
+			skipSecrets = true
+		case strings.HasPrefix(argument, "--fail-on-license"):
+			v, err := value()
+			if err != nil {
+				return err
+			}
+			if !slices.Contains(licenses.Kinds[1:len(licenses.Kinds)-1], v) {
+				return errors.New("--fail-on-license is weak-copyleft, strong-copyleft, network-copyleft or not-open-source")
+			}
+			failOnLicense = v
 		case strings.HasPrefix(argument, "--format"):
 			v, err := value()
 			if err != nil {
@@ -132,6 +147,10 @@ func runImage(arguments []string, input io.Reader, output, diagnostics io.Writer
 	progress("Checking the image's packages and libraries")
 	check := scan.CheckImage(inventory)
 	result := check.Result
+	if skipSecrets {
+		result.Secrets = nil
+	}
+	licensed := reviewLicenses(inventory.Libraries)
 	counted := result.Severity
 	if ignoreUnfixed {
 		counted = result.FixableSeverity
@@ -150,12 +169,13 @@ func runImage(arguments []string, input io.Reader, output, diagnostics io.Writer
 		encoder := json.NewEncoder(&out)
 		encoder.SetIndent("", "  ")
 		encoder.SetEscapeHTML(false)
-		err = encoder.Encode(map[string]any{"image": result.Image, "digest": resolved.Digest, "platform": platform, "result": result, "vulnerabilities": vulnerabilityList(listed)})
+		err = encoder.Encode(map[string]any{"image": result.Image, "digest": resolved.Digest, "platform": platform, "result": result,
+			"vulnerabilities": vulnerabilityList(listed), "secrets": secretList(result.Secrets), "licenses": licensed})
 		report = []byte(out.String())
 	case "sarif":
-		report, err = ciout.SARIF(ciout.ImageItems(result.Image, listed))
+		report, err = ciout.SARIF(append(ciout.ImageItems(result.Image, listed), ciout.SecretItems(result.Image, result.Secrets)...))
 	case "junit":
-		report, err = ciout.JUnit(result.Image, ciout.ImageItems(result.Image, listed), func(item ciout.Item) bool {
+		report, err = ciout.JUnit(result.Image, append(ciout.ImageItems(result.Image, listed), ciout.SecretItems(result.Image, result.Secrets)...), func(item ciout.Item) bool {
 			return failOn == "" || severityAtOrAbove(item.Severity, failOn)
 		})
 	case sbom.CycloneDX, sbom.SPDX:
@@ -167,6 +187,7 @@ func runImage(arguments []string, input io.Reader, output, diagnostics io.Writer
 	switch {
 	case format == "table":
 		showImage(result, resolved, platform, output)
+		showLicenses(licensed, output)
 	case outputFile == "":
 		output.Write(report)
 	default:
@@ -175,9 +196,23 @@ func runImage(arguments []string, input io.Reader, output, diagnostics io.Writer
 		}
 		// The summary still shows in the job's log.
 		showImage(result, resolved, platform, output)
+		showLicenses(licensed, output)
 		fmt.Fprintf(output, "Wrote the %s report to %s\n", format, outputFile)
 	}
 	failed := failOn != "" && atOrAbove(counted, failOn)
+	for _, secret := range result.Secrets {
+		failed = failed || (failOn != "" && severityAtOrAbove(secret.Severity, failOn))
+	}
+	licenseFailed := false
+	if failOnLicense != "" {
+		for _, l := range licensed.Flagged {
+			licenseFailed = licenseFailed || licenses.AtLeast(l.Kind, failOnLicense)
+		}
+		for _, l := range licensed.Weak {
+			licenseFailed = licenseFailed || licenses.AtLeast(l.Kind, failOnLicense)
+		}
+	}
+	failed = failed || licenseFailed
 	if summaryFile != "" {
 		facts := []string{}
 		if result.OS != "" {
@@ -195,7 +230,20 @@ func runImage(arguments []string, input io.Reader, output, diagnostics io.Writer
 		if ignoreUnfixed {
 			facts = append(facts, "Counting only what an update fixes or attackers are known to use (--ignore-unfixed)")
 		}
-		items := ciout.ImageItems(result.Image, listed)
+		if len(result.Secrets) > 0 {
+			facts = append(facts, fmt.Sprintf("%d %s left in the image's files", len(result.Secrets), pluralWord(len(result.Secrets), "secret", "secrets")))
+		}
+		if licensed.Libraries > 0 {
+			fact := "Library licences: " + licensed.Counts.Summary()
+			for _, l := range licensed.Flagged {
+				fact += fmt.Sprintf("; %s %s (%s)", l.Name, l.Version, l.License)
+			}
+			if licenseFailed {
+				fact += fmt.Sprintf(" — failed --fail-on-license %s", failOnLicense)
+			}
+			facts = append(facts, fact)
+		}
+		items := append(ciout.SecretItems(result.Image, result.Secrets), ciout.ImageItems(result.Image, listed)...)
 		for index := range items {
 			// The heading names the image; the rows needn't.
 			items[index].Title = strings.TrimSuffix(items[index].Title, " in "+result.Image)
@@ -235,6 +283,16 @@ func environmentCredentials() (func(string) (images.Credentials, bool), error) {
 		}
 		return images.Credentials{Username: user, Password: password}, true
 	}, nil
+}
+
+// secretList is every secret for --format json, masked.
+func secretList(list []checks.Finding) []map[string]any {
+	result := make([]map[string]any, 0, len(list))
+	for _, f := range list {
+		result = append(result, map[string]any{"id": f.Rule, "severity": f.Severity, "kind": f.Summary, "file": f.Package,
+			"line": f.Version, "masked": f.Evidence, "detail": f.Detail})
+	}
+	return result
 }
 
 // vulnerabilityList is every vulnerability for --format json.
@@ -298,5 +356,63 @@ func showImage(result checks.ContainerResult, resolved images.Resolved, platform
 	for _, finding := range result.Findings {
 		title := strings.TrimPrefix(finding.Title, result.Name+": ")
 		fmt.Fprintf(output, "  %-8s %s · %s\n", finding.Severity, title, finding.Detail)
+	}
+	if len(result.Secrets) == 0 {
+		fmt.Fprintln(output, "Secrets: none found")
+		return
+	}
+	fmt.Fprintf(output, "Secrets: %d left in the image's files (shown masked)\n", len(result.Secrets))
+	for _, finding := range result.Secrets {
+		title := strings.TrimPrefix(finding.Title, result.Name+": ")
+		fmt.Fprintf(output, "  %-8s %s (%s) · %s\n", finding.Severity, title, finding.Evidence, finding.Detail)
+	}
+}
+
+// licenseReview is what the libraries' licences are: how many of each kind,
+// and which ask the most of the software that uses them.
+type licenseReview struct {
+	Libraries int            `json:"libraries"`
+	Counts    licenses.Count `json:"counts"`
+	// Flagged are the libraries under strong or network copyleft, or a
+	// licence that isn't open source; Weak those under weak copyleft.
+	Flagged []licensedLibrary `json:"flagged"`
+	Weak    []licensedLibrary `json:"weak_copyleft"`
+}
+
+type licensedLibrary struct {
+	Ecosystem string `json:"ecosystem"`
+	Name      string `json:"name"`
+	Version   string `json:"version"`
+	License   string `json:"license"`
+	Kind      string `json:"kind"`
+}
+
+func reviewLicenses(found *libraries.Result) licenseReview {
+	review := licenseReview{Counts: licenses.Count{}, Flagged: []licensedLibrary{}, Weak: []licensedLibrary{}}
+	if found == nil {
+		return review
+	}
+	for _, l := range found.Libraries {
+		kind := licenses.Classify(l.License)
+		review.Libraries++
+		review.Counts[kind]++
+		entry := licensedLibrary{Ecosystem: l.Ecosystem, Name: l.Name, Version: l.Version, License: l.License, Kind: kind}
+		switch kind {
+		case licenses.StrongCopyleft, licenses.NetworkCopyleft, licenses.NotOpenSource:
+			review.Flagged = append(review.Flagged, entry)
+		case licenses.WeakCopyleft:
+			review.Weak = append(review.Weak, entry)
+		}
+	}
+	return review
+}
+
+func showLicenses(review licenseReview, output io.Writer) {
+	if review.Libraries == 0 {
+		return
+	}
+	fmt.Fprintf(output, "Library licences: %s\n", review.Counts.Summary())
+	for _, l := range review.Flagged {
+		fmt.Fprintf(output, "  %-16s %s %s (%s) · %s\n", strings.ReplaceAll(l.Kind, "-", " "), l.Name, l.Version, l.License, licenses.Describe(l.Kind))
 	}
 }

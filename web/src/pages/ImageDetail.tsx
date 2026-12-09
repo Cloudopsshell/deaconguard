@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Eye, EyeOff, Flame, Play, Trash2 } from "lucide-react";
-import { api, type ImageScan } from "../api";
+import { ArrowLeft, Eye, EyeOff, Flame, KeyRound, Play, Trash2 } from "lucide-react";
+import { api, type CheckFinding, type ImageScan } from "../api";
 import { ContainerFindings } from "../components/ContainersTable";
 import { ReleaseBadge } from "../components/ReleaseSupport";
-import { Button, Card, CardHeader, ErrorMessage, Loading, PageHeader, SeverityCountsInline, StatusBadge, Table, Td, Th, cx } from "../components/ui";
-import { dateTime, timeAgo } from "../lib/format";
+import { Button, Card, CardHeader, ErrorMessage, Loading, PageHeader, SeverityBadge, SeverityCountsInline, StatusBadge, Table, Td, Th, cx } from "../components/ui";
+import { dateTime, normalizeSeverity, timeAgo } from "../lib/format";
 import { useRefreshAll } from "../lib/hooks";
 import { useCan } from "../lib/role";
 import { DeleteImageDialog, WatchState, scanning } from "./Images";
@@ -198,7 +198,47 @@ function ScanResult({ scan, isLatest }: { scan: ImageScan; isLatest: boolean }) 
           </div>
         </div>
         <ContainerFindings container={result} emptyText="Nothing in this image has a fix or is known to be exploited." />
+        <ImageSecrets secrets={result.secrets} />
       </div>
     </Card>
+  );
+}
+
+/** Passwords, keys and tokens left in the image's files, masked (server 1.37.0 and later; older scans have none listed). */
+function ImageSecrets({ secrets }: { secrets?: CheckFinding[] | null }) {
+  if (secrets === undefined || secrets === null) return null;
+  return (
+    <div>
+      <h4 className="flex items-center gap-1.5 text-sm font-semibold">
+        <KeyRound className="size-4 text-slate-400" aria-hidden /> Secrets in the image's files
+      </h4>
+      {secrets.length === 0 ? (
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">None found.</p>
+      ) : (
+        <Table>
+          <thead>
+            <tr>
+              <Th>Severity</Th>
+              <Th>Secret</Th>
+              <Th>Shown masked</Th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+            {secrets.map((secret, index) => (
+              <tr key={`${secret.rule}-${index}`}>
+                <Td>
+                  <SeverityBadge severity={normalizeSeverity(secret.severity)} />
+                </Td>
+                <Td className="max-w-lg">
+                  <p className="font-medium break-all">{secret.container ? secret.title.replace(`${secret.container}: `, "") : secret.title}</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{secret.detail}</p>
+                </Td>
+                <Td className="font-mono text-xs break-all text-slate-700 dark:text-slate-300">{secret.evidence}</Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      )}
+    </div>
   );
 }

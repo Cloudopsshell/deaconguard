@@ -58,6 +58,7 @@ func Read(ctx context.Context, client *Client, ref Reference, platform string, p
 	inventory := containers.ReadFS(fs, containers.Container{
 		ID: resolved.Digest, Name: ref.String(), Image: ref.String(), ImageID: resolved.Digest, Runtime: "registry",
 	})
+	fs.addSecrets(&inventory)
 	if skipped > 0 {
 		inventory.Notes = append(inventory.Notes, fmt.Sprintf("%d files were larger than DeaconGuard reads, or over the limit of files, and were skipped", skipped))
 	}
@@ -74,8 +75,13 @@ func shortDigest(digest string) string {
 
 func cacheDir() string { return filepath.Join(store.DataDir(), "feeds", "layers") }
 
+// layerCacheVersion changes when DeaconGuard reads more of a layer, so
+// layers read by an older release are read again: 2 adds secrets and
+// bundled packages (1.37.0).
+const layerCacheVersion = "2"
+
 func cachePath(digest string) string {
-	return filepath.Join(cacheDir(), strings.TrimPrefix(digest, "sha256:")+".json.gz")
+	return filepath.Join(cacheDir(), strings.TrimPrefix(digest, "sha256:")+".v"+layerCacheVersion+".json.gz")
 }
 
 // loadLayer returns what was read from a layer before. Layers are named by

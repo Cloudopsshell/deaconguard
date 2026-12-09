@@ -56,7 +56,7 @@ const (
 	EventExposure       = "exposure"        // a network scan has new critical or high findings
 	EventConfig         = "config"          // a host's security configuration has new findings
 	EventChanges        = "changes"         // a host has new ports, accounts, administrators, SSH keys, services or scheduled jobs
-	EventPaths          = "paths"           // a host has a new high or critical way to root, or a newly exposed secret
+	EventPaths          = "paths"           // a host has a new high or critical way to root, a newly exposed secret, or a new secret left in a file
 	EventRuntime        = "runtime"         // live detection on a host raised alerts, or a test alert
 	EventRuntimeStopped = "runtime_stopped" // live detection stopped on a host where it was running
 	EventScanResults    = "scan_results"    // a host scan finished: a summary of what it found

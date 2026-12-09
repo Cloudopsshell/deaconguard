@@ -10,6 +10,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"deaconguard/internal/containers"
+	"deaconguard/internal/secrets"
 )
 
 // writeFiles writes files under dir.
@@ -197,5 +200,24 @@ func TestReadFolder(t *testing.T) {
 	}
 	if _, _, err := ReadLocal(context.Background(), "dir:"+filepath.Join(dir, "lib", "apk", "db", "installed"), "linux/amd64", nil); err == nil {
 		t.Error("dir: of a file")
+	}
+}
+
+// A secret stays in the image when a later layer deletes its file, and the
+// finding says so.
+func TestSecretInDeletedFile(t *testing.T) {
+	fs := newFileSystem()
+	fs.apply(layerFiles{Files: map[string][]byte{}, Links: map[string]string{},
+		Secrets: []secrets.Finding{{Rule: "DG-SEC-007", Path: "/app/build.sh", Line: 1}, {Rule: "DG-SEC-007", Path: "/srv/keep.sh", Line: 1}}})
+	fs.apply(layerFiles{Files: map[string][]byte{}, Links: map[string]string{}, Deleted: []string{"/app/build.sh"}})
+	var inventory containers.Inventory
+	fs.addSecrets(&inventory)
+	if len(inventory.Secrets) != 2 {
+		t.Fatalf("secrets = %+v", inventory.Secrets)
+	}
+	for _, f := range inventory.Secrets {
+		if f.Layer != 1 || f.Deleted != (f.Path == "/app/build.sh") {
+			t.Errorf("%+v", f)
+		}
 	}
 }

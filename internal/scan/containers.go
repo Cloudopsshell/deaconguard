@@ -2,6 +2,7 @@ package scan
 
 import (
 	"crypto/sha256"
+	"deaconguard/internal/secrets"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -339,6 +340,7 @@ func evaluateContainer(container *checks.ContainerResult, inventory *containers.
 			findings = append(findings, ranked{finding: f, rank: severityRank(f.Severity), exploited: exploited, fixable: fixable})
 		}
 	}
+	container.Secrets = SecretFindings(container.Name, container.Image, inventory.Secrets)
 	sort.SliceStable(findings, func(i, j int) bool {
 		if findings[i].exploited != findings[j].exploited {
 			return findings[i].exploited
@@ -365,6 +367,34 @@ func evaluateContainer(container *checks.ContainerResult, inventory *containers.
 	}
 	container.Findings = toFix
 	return findings, packages
+}
+
+// SecretFindings turns the secrets found in an image's files into findings:
+// the kind and where in the title, what to do in the detail, and the masked
+// value as evidence. Package holds the file, Version its line.
+func SecretFindings(name, image string, found []secrets.Finding) []checks.Finding {
+	list := make([]checks.Finding, 0, len(found))
+	for _, f := range found {
+		rule, _ := secrets.RuleByID(f.Rule)
+		where := fmt.Sprintf("%s:%d", f.Path, f.Line)
+		detail := rule.Fix
+		switch {
+		case f.Layer > 0 && f.Deleted:
+			detail = fmt.Sprintf("In layer %d, and deleted by a later layer: anyone who can pull the image can still read it. %s", f.Layer, rule.Fix)
+		case f.Layer > 0:
+			detail = fmt.Sprintf("In layer %d. %s", f.Layer, rule.Fix)
+		}
+		title := f.Kind + " in " + where
+		if name != "" {
+			title = name + ": " + title
+		}
+		list = append(list, checks.Finding{
+			Rule: f.Rule, Severity: f.Severity, Title: title, Detail: detail, Evidence: f.Masked,
+			Container: name, Image: image, Source: "secret", Package: f.Path, Version: fmt.Sprint(f.Line),
+			Summary: f.Kind, Paths: []string{f.Path}, Fixable: true,
+		})
+	}
+	return list
 }
 
 // EndOfLifeRule is the finding for a container or image whose release has

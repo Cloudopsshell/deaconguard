@@ -3,7 +3,7 @@ title: Images in CI/CD pipelines
 description: Check a container image, an image archive or a project folder in a pipeline, fail the build on what matters, and publish SARIF, JUnit or SBOM reports.
 ---
 
-`deaconguard image scan` checks an image in a pipeline, before it is pushed or deployed, and [`deaconguard config scan`](./config-checks.md) checks its Dockerfile and Kubernetes manifests. It reads the image as data and never runs it, so it needs no Docker daemon, no root and no DeaconGuard server. It needs DeaconGuard 1.4.0 or later.
+`deaconguard image scan` checks an image in a pipeline, before it is pushed or deployed, [`deaconguard config scan`](./config-checks.md) checks its Dockerfile and Kubernetes manifests, and [`deaconguard secrets scan`](./secrets.md#in-project-folders) (1.37.0 and later) looks for passwords, keys and tokens in the project's files. It reads the image as data and never runs it, so it needs no Docker daemon, no root and no DeaconGuard server. It needs DeaconGuard 1.4.0 or later.
 
 ## What it can check
 
@@ -30,10 +30,12 @@ deaconguard image scan shop.tar --fail-on high
 
 `--ignore-unfixed` counts, and reports, only the vulnerabilities an update fixes or attackers are known to use. A vulnerability with no fix yet can't be fixed by rebuilding, so it doesn't fail the build.
 
+From 1.37.0, [secrets left in the image's files](./secrets.md) count too: each has a severity, so `--fail-on high` stops an image with a private key or a cloud token in it. `--skip-secrets` leaves them out. `--fail-on-license strong-copyleft` (or `weak-copyleft`, `network-copyleft`, `not-open-source`) also exits with status 4 when a library's [licence](./libraries-and-sbom.md#licences) is that kind or one that asks more.
+
 | Exit status | Means |
 | --- | --- |
 | 0 | Checked; nothing at or above `--fail-on` |
-| 4 | Checked; vulnerabilities at or above `--fail-on` |
+| 4 | Checked; vulnerabilities or secrets at or above `--fail-on`, or a licence at or above `--fail-on-license` |
 | 1 | Not checked: the image couldn't be read, or an option is wrong |
 
 ## Reports
@@ -43,10 +45,10 @@ deaconguard image scan shop.tar --fail-on high
 | `--format` | For |
 | --- | --- |
 | `table` | People: the summary and what to fix (the default) |
-| `json` | Scripts: the result and every vulnerability, with `fixable` and `known_exploited` |
-| `sarif` | SARIF 2.1.0 for GitHub code scanning, GitLab, Azure DevOps and other code-scanning tools: one result per vulnerability and package, with GitHub's `security-severity` |
-| `junit` | JUnit XML for GitLab, Jenkins, Bitbucket and Azure DevOps test reports: a test case per vulnerability; those at or above `--fail-on` fail |
-| `cyclonedx`, `spdx` | A software bill of materials of the image's packages and libraries: CycloneDX 1.6 or SPDX 2.3 JSON, as for [hosts](./libraries-and-sbom.md#download-an-sbom) |
+| `json` | Scripts: the result and every vulnerability, with `fixable` and `known_exploited`; from 1.37.0, `secrets` (masked) and `licenses` |
+| `sarif` | SARIF 2.1.0 for GitHub code scanning, GitLab, Azure DevOps and other code-scanning tools: one result per vulnerability and package, and per secret, with GitHub's `security-severity` |
+| `junit` | JUnit XML for GitLab, Jenkins, Bitbucket and Azure DevOps test reports: a test case per vulnerability and secret; those at or above `--fail-on` fail |
+| `cyclonedx`, `spdx` | A software bill of materials of the image's packages and libraries, with the libraries' licences: CycloneDX 1.6 or SPDX 2.3 JSON, as for [hosts](./libraries-and-sbom.md#download-an-sbom) |
 
 ```bash
 deaconguard image scan shop.tar --ignore-unfixed --fail-on high --format sarif --output deaconguard.sarif
@@ -149,16 +151,16 @@ A refused upload in a private repository without Code Security: the image passed
 
 | Input | Default | |
 | --- | --- | --- |
-| `scan` | `image` | `image`, or `config` for Dockerfiles and Kubernetes manifests |
-| `target` | | The image or path; for `config`, files and folders separated by spaces |
+| `scan` | `image` | `image`, `config` for Dockerfiles and Kubernetes manifests, or `secrets` for passwords, keys and tokens in files (1.37.0 and later) |
+| `target` | | The image or path; for `config` and `secrets`, files and folders separated by spaces |
 | `fail-on` | | `critical`, `high`, `medium` or `low` fails the step; empty only reports |
 | `ignore-unfixed` | `false` | Images: count and report only what an update fixes |
 | `platform` | the runner's | Images: a platform of a multi-platform image |
-| `skip` | | Config: rules to leave out |
+| `skip` | | Config and secrets: rules to leave out |
 | `format`, `output` | `sarif`, `deaconguard.sarif` | The report and its file |
 | `summary` | `true` | Show what was found on the run's Summary page (1.35.0 and later) |
 | `upload-sarif` | `false` | Also upload the SARIF report to [code scanning](#code-scanning): a public repository, or GitHub Code Security on a private one |
-| `category` | `deaconguard-image` or `deaconguard-config` | The code scanning category |
+| `category` | `deaconguard-image`, `deaconguard-config` or `deaconguard-secrets` | The code scanning category |
 | `registry`, `registry-username`, `registry-password` | | A login for a private registry, from secrets; sent to `registry` only |
 | `version` | the action's release | A release such as `@RELEASE@`, `latest`, or `installed` for a `deaconguard` already on the PATH |
 | `cache` | `true` | Keep the advisory data and layer cache between runs |

@@ -48,7 +48,11 @@ type ContainerResult struct {
 	// or not, most urgent first, at most 1000; empty from servers before
 	// 1.8.0, which kept only Findings.
 	Vulnerabilities []Finding `json:"vulnerabilities,omitempty"`
-	Notes           []string  `json:"notes,omitempty"`
+	// Secrets are the passwords, keys and tokens left in an image's files,
+	// masked, worst first (1.37.0 and later). They aren't vulnerabilities,
+	// so Severity doesn't count them.
+	Secrets []Finding `json:"secrets"`
+	Notes   []string  `json:"notes,omitempty"`
 	// Error says why the container's packages couldn't be checked, such as
 	// an unsupported distribution; its libraries are checked anyway.
 	Error string `json:"error,omitempty"`

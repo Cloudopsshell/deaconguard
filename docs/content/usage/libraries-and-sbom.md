@@ -21,14 +21,14 @@ The agent looks for the files package managers leave behind on `/`, `/home`, `/o
 
 | Ecosystem | Files |
 | --- | --- |
-| npm | `package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock` (Yarn 1 and later), `pnpm-lock.yaml`, and globally installed packages in `lib/node_modules` |
-| Python (PyPI) | Installed packages (`*.dist-info` and `*.egg-info` in `site-packages` or `dist-packages`, virtualenvs included), `poetry.lock`, `Pipfile.lock`, and exact pins (`name==1.2.3`) in `requirements.txt` |
+| npm | `package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock` (Yarn 1 and later), `pnpm-lock.yaml`, globally installed packages in `lib/node_modules`, and (1.37.0 and later) the packages bundled inside them, such as npm's own in `lib/node_modules/npm/node_modules` |
+| Python (PyPI) | Installed packages (`*.dist-info` and `*.egg-info` in `site-packages` or `dist-packages`, virtualenvs included), `poetry.lock`, `Pipfile.lock`, exact pins (`name==1.2.3`) in `requirements.txt`, and (1.37.0 and later) the packages pip and setuptools carry inside them (`pip/_vendor/vendor.txt`, `setuptools/_vendor`) |
 | Go | `go.mod`, and **compiled Go programs** (1.8.0 and later): see [Go programs](#go-programs) |
 | Ruby (RubyGems) | `Gemfile.lock` |
 | Rust (crates.io) | `Cargo.lock` |
 | PHP (Packagist) | `composer.lock` |
 
-- **Skipped on purpose:** `/usr/lib`, `/usr/libexec` and `/usr/share`. Libraries there come from the distribution's own packages, which the [package check](../checks.md) already covers with the distribution's advisories. OSV doesn't know about the fixes distributions back-port, so checking those copies would report fixed problems. Kernel and device file systems, `.git` folders and libraries nested inside other libraries' `node_modules` are skipped too.
+- **Skipped on purpose:** `/usr/lib`, `/usr/libexec` and `/usr/share`. Libraries there come from the distribution's own packages, which the [package check](../checks.md) already covers with the distribution's advisories. OSV doesn't know about the fixes distributions back-port, so checking those copies would report fixed problems. Kernel and device file systems, `.git` folders and a project's `node_modules` (its lock file lists them) are skipped too.
 - **Container storage is skipped** (1.8.0 and later): `/var/lib/docker`, `/var/lib/containerd`, `/var/lib/containers`, `/var/lib/kubelet`, k3s's and RKE2's containerd folders, Docker's snap and rootless Podman's `~/.local/share/containers`. The [Running containers](./containers.md) check reads each container and names it, with the path inside the container; a note on the result says which of these folders the machine has.
 - **Limits:** files up to 4 MB, at most 5,000 files and 50,000 libraries per machine. A note says when a limit was reached.
 - **Read-only:** one fixed command finds and reads the files; nothing is run or changed. With root (or sudo), it can read every user's projects; without, the result is marked partial.
@@ -67,6 +67,36 @@ Each vulnerable library is listed with:
 - the files it was found in.
 
 OSV often lists one vulnerability under several IDs, such as a GitHub advisory and a Python one. DeaconGuard shows it once. Known-exploited vulnerabilities come first, then by severity. Library findings appear in the scan, in [reports](./reports.md) and in the API; the dashboard's vulnerability lists, trends and [notifications](./notifications.md) still count OS packages only.
+
+## Licences
+
+From 1.37.0, DeaconGuard reads the licence each library declares, where its files say:
+
+| Ecosystem | Where the licence comes from |
+| --- | --- |
+| npm | `license` in `package-lock.json` (lockfile version 2 and 3) and in installed packages' `package.json` |
+| Python | `License-Expression` in an installed package's metadata, else a short `License`, else its `License ::` classifier |
+| PHP | `license` in `composer.lock` |
+
+`yarn.lock`, `pnpm-lock.yaml`, `requirements.txt`, `poetry.lock`, `Pipfile.lock`, `go.mod`, `Gemfile.lock` and `Cargo.lock` don't list licences, and neither do Go programs, so those libraries show no licence. OS packages show none yet either.
+
+Names are turned into [SPDX](https://spdx.org/licenses/) IDs where DeaconGuard knows them (`MIT License` becomes `MIT`, `Apache 2.0` becomes `Apache-2.0`), and each licence is sorted into a kind:
+
+| Kind | Means | Examples |
+| --- | --- | --- |
+| Permissive | Use it freely; keep the copyright notice | MIT, BSD, Apache-2.0, ISC |
+| Weak copyleft | Changes to the library itself must be shared | LGPL, MPL-2.0, EPL-2.0; GPL with a linking exception, such as Classpath |
+| Strong copyleft | Software you distribute with it may have to be released under the same licence | GPL-2.0, GPL-3.0, EUPL |
+| Network copyleft | As strong copyleft, and also when users only reach the software over a network | AGPL-3.0 |
+| Not open source | Limits who may use it or how, such as no commercial use or no competing service | SSPL-1.0, BUSL-1.1, Elastic-2.0, `UNLICENSED` |
+| Unknown | The package doesn't say, or DeaconGuard doesn't know the licence | |
+
+Of a choice (`MIT OR GPL-3.0`) the least demanding counts; of a combination (`MIT AND GPL-2.0`) the most. **This is a guide to what to look at, not legal advice**: what a licence requires of you depends on how you use and distribute the software.
+
+Where licences show:
+
+- **SBOMs:** each library's licence, as an SPDX ID or expression where DeaconGuard knows every part of it, otherwise as a name; CycloneDX also gets a `deaconguard:license-kind` property.
+- **`image scan`:** a **Library licences** line with the count of each kind, and the libraries under strong or network copyleft or a licence that isn't open source. `--fail-on-license strong-copyleft` (or `weak-copyleft`, `network-copyleft`, `not-open-source`) exits with status 4 when a library's licence is that kind or one that asks more. `--format json` has the full list under `licenses`.
 
 ## Download an SBOM
 

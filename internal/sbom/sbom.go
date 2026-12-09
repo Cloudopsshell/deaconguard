@@ -1,6 +1,7 @@
 // Package sbom writes a software bill of materials for a scan: every
 // installed OS package and every application library it found, as CycloneDX
-// 1.6 or SPDX 2.3 JSON, each identified by a package URL (purl).
+// 1.6 or SPDX 2.3 JSON, each identified by a package URL (purl), with the
+// licence each library declares (1.37.0 and later).
 package sbom
 
 import (
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"deaconguard/internal/buildinfo"
+	"deaconguard/internal/licenses"
 )
 
 // Formats.
@@ -30,6 +32,8 @@ var ErrNoInventory = errors.New("this scan has no package list for an SBOM: run 
 
 type component struct {
 	name, version, purl, kind, group string
+	// license is what the package declares, normalized; empty when unknown.
+	license string
 }
 
 type scanReport struct {
@@ -53,6 +57,7 @@ type scanReport struct {
 				Ecosystem string `json:"ecosystem"`
 				Name      string `json:"name"`
 				Version   string `json:"version"`
+				License   string `json:"license"`
 			} `json:"libraries"`
 		} `json:"libraries"`
 	} `json:"check_results"`
@@ -116,7 +121,7 @@ func collect(scan scanReport) []component {
 		for _, l := range result.Libraries.Libraries {
 			purl, group, name := libraryPURL(l.Ecosystem, l.Name, l.Version)
 			if purl != "" {
-				add(component{name: name, group: group, version: l.Version, purl: purl, kind: "library"})
+				add(component{name: name, group: group, version: l.Version, purl: purl, kind: "library", license: l.License})
 			}
 		}
 	}
@@ -220,6 +225,19 @@ func cycloneDX(scan scanReport, components []component, scanned time.Time) map[s
 		if c.kind == "os" {
 			entry["properties"] = []map[string]string{{"name": "deaconguard:source", "value": "os-package"}}
 		}
+		if c.license != "" {
+			// A known SPDX ID or expression as such; another name as a name.
+			switch {
+			case licenses.Known(c.license) && !strings.Contains(c.license, " "):
+				entry["licenses"] = []map[string]any{{"license": map[string]string{"id": c.license}}}
+			case licenses.Known(c.license):
+				entry["licenses"] = []map[string]any{{"expression": c.license}}
+			default:
+				entry["licenses"] = []map[string]any{{"license": map[string]string{"name": c.license}}}
+			}
+			properties, _ := entry["properties"].([]map[string]string)
+			entry["properties"] = append(properties, map[string]string{"name": "deaconguard:license-kind", "value": licenses.Classify(c.license)})
+		}
 		list = append(list, entry)
 	}
 	return map[string]any{
@@ -248,12 +266,20 @@ func spdx(scan scanReport, components []component, scanned time.Time) map[string
 		if c.group != "" {
 			name = c.group + "/" + c.name
 		}
-		packages = append(packages, map[string]any{
+		declared := "NOASSERTION"
+		if licenses.Known(c.license) {
+			declared = c.license
+		}
+		entry := map[string]any{
 			"name": name, "SPDXID": id, "versionInfo": c.version,
 			"downloadLocation": "NOASSERTION", "filesAnalyzed": false,
-			"licenseConcluded": "NOASSERTION", "licenseDeclared": "NOASSERTION", "copyrightText": "NOASSERTION",
+			"licenseConcluded": "NOASSERTION", "licenseDeclared": declared, "copyrightText": "NOASSERTION",
 			"externalRefs": []map[string]string{{"referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl", "referenceLocator": c.purl}},
-		})
+		}
+		if c.license != "" && declared == "NOASSERTION" {
+			entry["licenseComments"] = "The package declares: " + c.license
+		}
+		packages = append(packages, entry)
 		relationships = append(relationships, map[string]string{"spdxElementId": "SPDXRef-DOCUMENT", "relationshipType": "DESCRIBES", "relatedSpdxElement": id})
 	}
 	return map[string]any{
