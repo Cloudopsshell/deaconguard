@@ -8,6 +8,7 @@ import { Button, Card, CardHeader, ErrorMessage, Field, Loading, PageHeader } fr
 import { FixDeadlines } from "../components/FixDeadlines";
 import { SingleSignOn } from "../components/SingleSignOn";
 import { LiveAllowlist } from "../components/LiveAllowlist";
+import { LiveWatched } from "../components/LiveWatched";
 import { LiveSettings } from "../components/LiveDetection";
 
 /** Admin settings: how reports are branded. */
@@ -47,6 +48,7 @@ export function Settings() {
       <PageHeader title="Settings" description="Settings for everyone using this server." />
       <LiveSettings />
       <LiveAllowlist />
+      <LiveWatched />
       <FixDeadlines />
       {session.data?.login_required && <SingleSignOn />}
       <UpdateSettings />

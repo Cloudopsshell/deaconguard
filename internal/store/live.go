@@ -75,14 +75,19 @@ func SaveLiveReport(hostID string, status live.Status, alerts []live.Alert, now 
 		return "", err
 	}
 	if status.State != "" {
-		if _, err := tx.Exec(`INSERT INTO live_status (host_id, state, reason, since, kernel, events_last_hour, lost, suppressed, cpu_percent, memory_bytes, test_error, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		if len(status.CheckOnly) > MaxLiveWatchesPerHost {
+			status.CheckOnly = status.CheckOnly[:MaxLiveWatchesPerHost]
+		}
+		if _, err := tx.Exec(`INSERT INTO live_status (host_id, state, reason, since, kernel, events_last_hour, lost, suppressed, cpu_percent, memory_bytes, test_error,
+				watched, check_only, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT (host_id) DO UPDATE SET state = excluded.state, reason = excluded.reason, since = excluded.since, kernel = excluded.kernel,
 				events_last_hour = excluded.events_last_hour, lost = excluded.lost, suppressed = excluded.suppressed, cpu_percent = excluded.cpu_percent,
-				memory_bytes = excluded.memory_bytes, test_error = excluded.test_error, updated_at = excluded.updated_at`,
+				memory_bytes = excluded.memory_bytes, test_error = excluded.test_error, watched = excluded.watched, check_only = excluded.check_only,
+				updated_at = excluded.updated_at`,
 			hostID, limit(status.State, 32), limit(status.Reason, 500), status.Since.UTC().Format(time.RFC3339), limit(status.Kernel, 100),
 			status.EventsLastHour, status.Lost, status.Suppressed, status.CPUPercent, status.MemoryBytes, limit(status.TestError, 500),
-			now.UTC().Format(time.RFC3339)); err != nil {
+			status.Watched, limit(strings.Join(status.CheckOnly, "\n"), 9000), now.UTC().Format(time.RFC3339)); err != nil {
 			return "", err
 		}
 	}
@@ -221,19 +226,23 @@ func liveStatuses(hosts []Host, agents map[string]Agent, now time.Time) (map[str
 	}
 	rows.Close()
 	reported := map[string]LiveStatus{}
-	rows, err = db.Query(`SELECT host_id, state, reason, since, kernel, events_last_hour, lost, suppressed, cpu_percent, memory_bytes, test_error, updated_at FROM live_status`)
+	rows, err = db.Query(`SELECT host_id, state, reason, since, kernel, events_last_hour, lost, suppressed, cpu_percent, memory_bytes, test_error,
+		watched, check_only, updated_at FROM live_status`)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		var status LiveStatus
-		var hostID, since, updated string
+		var hostID, since, checkOnly, updated string
 		if err := rows.Scan(&hostID, &status.State, &status.Reason, &since, &status.Kernel, &status.EventsLastHour, &status.Lost, &status.Suppressed,
-			&status.CPUPercent, &status.MemoryBytes, &status.TestError, &updated); err != nil {
+			&status.CPUPercent, &status.MemoryBytes, &status.TestError, &status.Watched, &checkOnly, &updated); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		status.Since, _ = time.Parse(time.RFC3339, since)
+		if checkOnly != "" {
+			status.CheckOnly = strings.Split(checkOnly, "\n")
+		}
 		if at, err := time.Parse(time.RFC3339, updated); err == nil {
 			status.UpdatedAt = &at
 		}

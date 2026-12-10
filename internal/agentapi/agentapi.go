@@ -294,7 +294,13 @@ type LiveReply struct {
 	// Allow is the allowlist rules that apply to the machine (1.33.0 and
 	// later), at most MaxLiveAllow of them.
 	Allow []live.Allow `json:"allow,omitempty"`
+	// Watch is the files and folders chosen to watch on the machine
+	// (1.41.0 and later), at most MaxLiveWatch of them.
+	Watch []live.Watch `json:"watch,omitempty"`
 }
+
+// MaxLiveWatch bounds the watched paths sent to one machine.
+const MaxLiveWatch = 32
 
 // MaxLiveAllow bounds the allowlist rules sent to one machine.
 const MaxLiveAllow = 500

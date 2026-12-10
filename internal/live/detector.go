@@ -40,6 +40,11 @@ type Status struct {
 	// Allowed counts, by allowlist rule ID, the alerts skipped since the
 	// last report because a rule expected them.
 	Allowed map[int64]uint64 `json:"allowed,omitempty"`
+	// Watched counts the chosen paths the watchers report writes to as
+	// they happen; CheckOnly lists those only the periodic check looks at,
+	// as the kernel had no room for them.
+	Watched   int      `json:"watched,omitempty"`
+	CheckOnly []string `json:"check_only,omitempty"`
 }
 
 // Limits on what the agent sends.
@@ -90,6 +95,16 @@ type Detector struct {
 	rechecks  []recheck
 	allow     []Allow
 	allowed   map[int64]uint64
+
+	// watches are the paths chosen to watch; watchesChanged says the
+	// watchers' filter and the periodic check's baseline need redoing.
+	watches        []Watch
+	watchesChanged bool
+	// written holds the watched files the watchers alerted on since the
+	// last periodic check, and packageRan whether a package manager ran
+	// meanwhile, whose changes the check then doesn't report.
+	written    map[string]bool
+	packageRan bool
 
 	containers containerNames
 	cgroups    *cgroupIndex
@@ -155,6 +170,30 @@ func (d *Detector) skip(alert Alert) bool {
 		d.allowed = map[int64]uint64{}
 	}
 	d.allowed[rule.ID]++
+	return true
+}
+
+// SetWatches sets the paths chosen to watch on this machine, as the server
+// sends them.
+func (d *Detector) SetWatches(watches []Watch) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if sameWatches(d.watches, watches) {
+		return
+	}
+	d.watches = append([]Watch(nil), watches...)
+	d.watchesChanged = true
+}
+
+func sameWatches(a, b []Watch) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
 	return true
 }
 
@@ -395,7 +434,30 @@ func (d *Detector) wait(ctx context.Context, delay time.Duration) bool {
 // watchers fail.
 func (d *Detector) watch(ctx context.Context, w eventSource) error {
 	lastCount := time.Time{}
+	d.mu.Lock()
+	// The watchers start with the built-in paths only.
+	d.watchesChanged = true
+	d.mu.Unlock()
+	var watches []Watch
+	var baseline *snapshot
+	nextCheck := time.Now().Add(time.Minute)
+	checked := make(chan snapshot, 1)
+	checking := false
 	for ctx.Err() == nil {
+		d.mu.Lock()
+		if d.watchesChanged {
+			d.watchesChanged = false
+			watches = d.watches
+			prefixes, left := kernelPaths(watches, w.slots())
+			if err := w.setWatched(prefixes); err != nil {
+				d.mu.Unlock()
+				return err
+			}
+			d.status.Watched, d.status.CheckOnly = len(watches)-len(left), left
+			// Paths added or removed: the next check takes a new baseline.
+			baseline, nextCheck = nil, time.Now().Add(5*time.Second)
+		}
+		d.mu.Unlock()
 		select {
 		case <-d.changed:
 			d.mu.Lock()
@@ -413,6 +475,12 @@ func (d *Detector) watch(ctx context.Context, w eventSource) error {
 		if err := w.poll(timeout, func(event Event) {
 			now := time.Now()
 			alerts := Evaluate(event, d.machine)
+			if len(alerts) == 0 && event.Kind == KindWrite && len(watches) > 0 {
+				if alert, ok := evaluateWatched(event, d.machine, watches); ok {
+					alerts = []Alert{alert}
+				}
+			}
+			d.noteForCheck(event, alerts)
 			inContainers(event, alerts, d.machine, d.cgroups, now)
 			d.add(alerts, now)
 			if fromMemory(event, alerts) {
@@ -425,6 +493,18 @@ func (d *Detector) watch(ctx context.Context, w eventSource) error {
 			return err
 		}
 		now := time.Now()
+		select {
+		case found := <-checked:
+			checking = false
+			d.checked(baseline, found, watches, now)
+			baseline = &found
+		default:
+		}
+		if len(watches) > 0 && !checking && !now.Before(nextCheck) {
+			checking, nextCheck = true, now.Add(checkInterval)
+			root, current := hostRootOr(d.hostRoot), watches
+			go func() { checked <- takeSnapshot(root, current) }()
+		}
 		for len(d.rechecks) > 0 && !now.Before(d.rechecks[0].at) {
 			alerts := Recheck(d.rechecks[0].event, d.machine)
 			inContainers(d.rechecks[0].event, alerts, d.machine, d.cgroups, now)
@@ -462,6 +542,45 @@ func (d *Detector) watch(ctx context.Context, w eventSource) error {
 	return nil
 }
 
+// noteForCheck remembers, for the next periodic check, the files the
+// watchers alerted on and whether a package manager ran.
+func (d *Detector) noteForCheck(event Event, alerts []Alert) {
+	if event.Kind == KindExec && packageTools[event.Comm] {
+		d.mu.Lock()
+		d.packageRan = true
+		d.mu.Unlock()
+		return
+	}
+	if event.Kind != KindWrite || len(alerts) == 0 {
+		return
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.written == nil {
+		d.written = map[string]bool{}
+	}
+	for _, alert := range alerts {
+		if alert.Path != "" && len(d.written) < maxCheckedFiles {
+			d.written[alert.Path] = true
+		}
+	}
+}
+
+// checked compares a periodic check with the one before and alerts on what
+// changed. The first check after detection starts, or after the paths
+// change, only takes the baseline; so does one after a package manager
+// ran, as updates change files by the hundred.
+func (d *Detector) checked(baseline *snapshot, found snapshot, watches []Watch, now time.Time) {
+	d.mu.Lock()
+	written, packageRan := d.written, d.packageRan
+	d.written, d.packageRan = nil, false
+	d.mu.Unlock()
+	if baseline == nil || packageRan {
+		return
+	}
+	d.add(checkAlerts(compareSnapshots(*baseline, found), watches, written, d.machine.User), now)
+}
+
 // eventSource is the watchers as watch uses them.
 type eventSource interface {
 	poll(timeoutMS int, handle func(Event)) error
@@ -469,4 +588,8 @@ type eventSource interface {
 	// mark marks a process for the watchers, which then report its
 	// connections and mark the processes it starts.
 	mark(pid uint32)
+	// slots is how many chosen paths the watchers' filter takes, and
+	// setWatched sets them, after the built-in ones.
+	slots() int
+	setWatched(prefixes []string) error
 }

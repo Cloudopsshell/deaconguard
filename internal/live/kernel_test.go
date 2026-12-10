@@ -106,6 +106,10 @@ func TestKernel(t *testing.T) {
 	}
 	detector := NewDetector(os.Getenv("DEACONGUARD_HOST_ROOT"), t.Logf)
 	detector.SetEnabled(true)
+	// Chosen paths: a folder, and one longer than the 48 bytes the
+	// watchers compare.
+	longFolder := "/opt/dgtest-" + strings.Repeat("x", 50)
+	detector.SetWatches([]Watch{{ID: 1, Path: "/srv/dgwatch", Severity: "high"}, {ID: 2, Path: longFolder + "/conf"}})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go detector.Run(ctx)
@@ -138,6 +142,10 @@ func TestKernel(t *testing.T) {
 	run("cd /etc && touch ld.so.preload && rm -f ld.so.preload")
 	run("mkdir -p /root/.ssh && echo key >> /root/.ssh/authorized_keys")
 	run("echo hello > /etc/hostname.dgtest; rm -f /etc/hostname.dgtest")
+	// Writes under the chosen paths, and beside them, which share the
+	// watchers' prefix but aren't watched.
+	run("mkdir -p /srv/dgwatch /srv/dgwatch2 " + longFolder + "/conf && echo x > /srv/dgwatch/app.conf && echo x > /srv/dgwatch2/other && " +
+		"echo x > " + longFolder + "/conf/app.yml && echo x > " + longFolder + "/other.yml; rm -rf /srv/dgwatch /srv/dgwatch2 /opt/dgtest-*")
 
 	// Privilege, module and ptrace: copies of this test, which the
 	// watchers don't take for the agent.
@@ -234,8 +242,8 @@ func TestKernel(t *testing.T) {
 		}
 		found[key] = alert
 	}
-	for _, rule := range []string{RuleTempProgram, RuleServiceShell, RuleMiner, RuleDownloadRun, RulePersistence, RuleSSHLogins, RuleReverseShell, RuleMarkedOut, RulePoolPort,
-		RulePrivilege, RuleModule, RuleTrace, RuleMemoryWrite, "test"} {
+	for _, rule := range []string{RuleTempProgram, RuleServiceShell, RuleMiner, RuleDownloadRun, RulePersistence, RuleSSHLogins, RuleWatched, RuleReverseShell,
+		RuleMarkedOut, RulePoolPort, RulePrivilege, RuleModule, RuleTrace, RuleMemoryWrite, "test"} {
 		if _, ok := found[rule]; !ok {
 			t.Errorf("no %s alert", rule)
 		}
@@ -251,10 +259,20 @@ func TestKernel(t *testing.T) {
 	if !fromMemory && noBash == nil {
 		t.Error("no alert for the connection of a program run from memory")
 	}
+	watched := map[string]string{}
 	for _, alert := range alerts {
-		if strings.Contains(alert.Path, "hostname") {
+		if strings.Contains(alert.Path, "hostname") || strings.Contains(alert.Path, "dgwatch2") || strings.HasSuffix(alert.Path, "other.yml") {
 			t.Errorf("unwatched file reported: %+v", alert)
 		}
+		if alert.Rule == RuleWatched {
+			watched[alert.Path] = alert.Severity
+		}
+	}
+	if watched["/srv/dgwatch/app.conf"] != "HIGH" || watched[longFolder+"/conf/app.yml"] != "MEDIUM" {
+		t.Errorf("watched files: %v", watched)
+	}
+	if status.Watched != 2 || len(status.CheckOnly) != 0 {
+		t.Errorf("watched status: %d, check only %v", status.Watched, status.CheckOnly)
 	}
 	if alert := found[RulePrivilege]; !strings.Contains(alert.Command, "regain") {
 		t.Errorf("privilege alert, want only the regained one: %+v", alert)

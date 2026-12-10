@@ -5,7 +5,7 @@ description: Find attacks on Linux machines, containers and Kubernetes nodes as 
 
 import ThemedImage from '@theme/ThemedImage';
 
-Scans tell you what a machine looks like when they run. **Live detection** watches it all the time: the agent loads small watchers into the Linux kernel that see every program that starts, every write to a few sensitive files, the network connections that matter, a process becoming root, kernel modules loaded and one process taking control of another, as it happens, and its rules raise an alert within seconds when something looks like an attack.
+Scans tell you what a machine looks like when they run. **Live detection** watches it all the time: the agent loads small watchers into the Linux kernel that see every program that starts, every write to a few sensitive files and to the files and folders you choose, the network connections that matter, a process becoming root, kernel modules loaded and one process taking control of another, as it happens, and its rules raise an alert within seconds when something looks like an attack.
 
 It's **off until you turn it on**, for each host or for all of them; scans, schedules and notifications work the same whether it's on or off. It needs the DeaconGuard agent 1.27.0 or later. A host with it off loads nothing into its kernel. The watchers, the code that loads them and the rules are all DeaconGuard's own; nothing else sits between the agent and the kernel.
 
@@ -91,6 +91,34 @@ A file is reported when a program opens it for writing, renames another file ont
 
 A file written by a relative path, such as `passwd` from inside `/etc`, is reported when its name is one of those above; the agent reads the program's folder to place it, or names the file where it usually lives when the program has already exited.
 
+### Files and folders you choose
+
+From 1.41.0, with agents 1.41.0 and later. Beyond the files above, an admin can choose more to watch (file integrity monitoring), such as a web root where a planted web shell would land, an app's settings, certificates and keys, or `/usr/local/bin`:
+
+<div className="screenshot">
+  <ThemedImage
+    alt="Settings, Watched files: /var/www/html for one host at High, and /etc/nginx and /usr/local/bin for all hosts, each with who added it."
+    sources={{ light: '/img/screens/live-watched-light.png', dark: '/img/screens/live-watched-dark.png' }}
+  />
+</div>
+
+- **Settings → Watched files → Watch a file or folder:** a full path, without wildcards. A folder covers everything under it, at any depth.
+- **Alert severity:** Low, Medium (the default), High or Critical, for that path's alerts.
+- **Applies to:** a host, a cluster (its nodes), or all hosts. A machine can have up to 32 paths.
+
+| Rule | Alert | Severity |
+| --- | --- | --- |
+| `DG-RT-014` | A file under a watched path is written, replaced or linked, as it happens, naming the program; or the periodic check finds a file under it created, deleted or changed: its size, contents, permissions or owner | As chosen for the path |
+
+Two ways of looking, so a change isn't missed:
+
+- **As it happens:** the kernel's watchers report writes to the chosen paths, as they do for the files above, with the program, its account and its container. Package managers' changes aren't reported, as above.
+- **Every 10 minutes**, the agent compares each file's size, time, permissions, owner and inode with the last look. It catches what the watchers can't see: a file deleted, its permissions or owner changed, or one written by a relative path from inside the folder (`echo … > shell.php` from `/var/www/html`). It reads what `stat` returns, never the files, at most 5,000 files a machine and 12 folders deep. Its alerts say they came from the check, which can't tell which program made the change; changes the watchers already alerted on aren't repeated. A check right after a package manager ran, or after the paths changed, only takes a new baseline, as does the first one after the agent starts; so a change made while the agent wasn't running isn't reported.
+
+The kernel's filter takes 33 chosen paths on Linux 5.8 and later, and 9 on older kernels, where the watchers' size is limited. A path under another watched path, or under a built-in one such as `/etc/cron.d/`, needs no room of its own. Paths beyond that are covered by the periodic check alone, and the host's Runtime tab says which. `/proc`, `/sys`, `/dev`, `/run`, `/tmp` and `/var/tmp` can't be watched: their files change all the time or aren't on disk.
+
+In a container, a path means the container's own file system, as it does for the files above: watching `/etc/nginx` covers the host's `/etc/nginx` and that of every container on it. Use the [allowlist](#allowlist) with `DG-RT-014` and an image or container to skip changes you expect, such as a deploy job's. Adding, changing and removing paths is recorded in the audit log.
+
 ### Network connections
 
 From 1.30.0, with agents 1.30.0 and later.
@@ -173,11 +201,12 @@ To be told about alerts, tick **Runtime alerts** on a [notification channel](./n
 
 ## What leaves the machine
 
-Only alerts, and the status above. An alert holds the rule, the program and its command line (with anything that looks like a password or token masked), the program that started it, the account, the process ID, for a file its path, for a connection the address and port it went to, for a kernel module its file and parameters, for `ptrace` the program taken over, and for a process in a container the container's ID, name and image, and its namespace and pod. Each report's reply brings the host's allowlist rules back to the agent. The watchers' events, and what programs read or write, stay on the machine.
+Only alerts, and the status above. An alert holds the rule, the program and its command line (with anything that looks like a password or token masked), the program that started it, the account, the process ID, for a file its path, for a connection the address and port it went to, for a kernel module its file and parameters, for `ptrace` the program taken over, and for a process in a container the container's ID, name and image, and its namespace and pod. Each report's reply brings the host's allowlist rules and watched paths back to the agent. The watchers' events, and what programs read or write, stay on the machine.
 
 ## How light it is
 
 - **In the kernel**, the watchers look at each program that starts and each file opened for writing. A write is compared with the watched paths eight bytes at a time and dropped there unless it's one of them, so the agent hears about every program start but only the few writes that matter. Files opened only for reading cost nothing.
+- **Watched paths you choose** go into the same filter, so writes elsewhere still never reach the agent. The periodic check of them reads only file details, every 10 minutes, at most 5,000 files.
 - **Connections** add about 0.4 µs to each `connect()` a program makes, measured on a test machine making 200,000 in a row; the connections that don't matter are dropped in the kernel and never reach the agent.
 - **The agent** reads the watchers' events from a ring buffer of 256 KB, the kernel's own one, and runs the rules on them. A kernel without the ring buffer (Linux before 5.8, but for some vendors' kernels such as RHEL 8's) gets a perf buffer per CPU instead: 256 KB in all, and at least 32 KB each. It only reads `/proc` for an event a rule already suspects.
 - Measured on a test machine (Ubuntu 24.04, arm64): at rest, the agent used **20 ms of CPU a minute** (0.03% of one CPU) and **22 MB** of memory. Under a storm of 4,400 programs starting a second, with as many file writes, far busier than most servers, it used **about 3% of one CPU** and 26 MB, and the storm ran 2% slower than without it. The Runtime tab shows the agent's own numbers for each host.

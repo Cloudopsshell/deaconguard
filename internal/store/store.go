@@ -360,6 +360,11 @@ func migrate(db *sql.DB) error {
 			return err
 		}
 	}
+	if version < 37 {
+		if err := execInTx(db, schemaV37); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -891,6 +896,23 @@ const schemaV30 = `
 ALTER TABLE network_targets ADD COLUMN web INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE network_targets ADD COLUMN web_paths INTEGER NOT NULL DEFAULT 1;
 PRAGMA user_version = 30;`
+
+// schemaV37 keeps the files and folders chosen for live detection to watch
+// (1.41.0), and how many of them each machine watches.
+const schemaV37 = `
+CREATE TABLE live_watch (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	host_id TEXT NOT NULL DEFAULT '',
+	path TEXT NOT NULL,
+	severity TEXT NOT NULL DEFAULT 'MEDIUM',
+	note TEXT NOT NULL DEFAULT '',
+	created_by TEXT NOT NULL DEFAULT '',
+	created_at TEXT NOT NULL,
+	updated_at TEXT NOT NULL
+);
+ALTER TABLE live_status ADD COLUMN watched INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE live_status ADD COLUMN check_only TEXT NOT NULL DEFAULT '';
+PRAGMA user_version = 37;`
 
 // schemaV36 keeps each quantum readiness result's score (1.39.0), worked
 // out once when the scan is saved, so the host list needn't read reports.

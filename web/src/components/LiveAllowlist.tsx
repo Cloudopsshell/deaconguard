@@ -16,6 +16,7 @@ export const liveRules: Record<string, string> = {
   "DG-RT-011": "Sudo rules changed",
   "DG-RT-012": "SSH logins changed",
   "DG-RT-013": "Startup or scheduled job added",
+  "DG-RT-014": "Watched file changed",
   "DG-RT-020": "Reverse shell",
   "DG-RT-021": "Program from a temporary folder or memory connected out",
   "DG-RT-022": "Mining pool port",

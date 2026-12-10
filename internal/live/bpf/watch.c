@@ -187,7 +187,14 @@ struct name {
 	u64 mask[4];
 };
 
+// The built-in paths take 16 entries; the rest are paths admins choose.
+// Kernels before 5.8 unroll the loop over them, and their checker allows
+// 4,096 instructions a program, so they get fewer.
+#ifdef DG_COMPAT
 #define WATCHED_MAX 24
+#else
+#define WATCHED_MAX 48
+#endif
 #define NAMES_MAX 16
 #define EXEC_PATHS_MAX 8
 #define PORTS_MAX 32

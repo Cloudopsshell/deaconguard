@@ -275,6 +275,34 @@ func (w *watcher) mark(pid uint32) {
 	updateMap(w.maps["marked"], key, value)
 }
 
+// slots is how many chosen paths the watchers' filter takes: fewer on
+// kernels before 5.8, whose watchers unroll the loop over them.
+func (w *watcher) slots() int {
+	if w.compat {
+		return compatSlots
+	}
+	return watchSlots
+}
+
+// setWatched puts the chosen paths' prefixes in the filter after the
+// built-in ones, and clears the entries after them: the watchers stop at
+// the first empty one.
+func (w *watcher) setWatched(prefixes []string) error {
+	key := make([]byte, 4)
+	empty := make([]byte, len(watchedPathValue("", "")))
+	for index := 0; index < w.slots(); index++ {
+		value := empty
+		if index < len(prefixes) {
+			value = watchedPathValue(prefixes[index], "")
+		}
+		binary.LittleEndian.PutUint32(key, uint32(builtinSlots+index))
+		if err := updateMap(w.maps["watched_paths"], key, value); err != nil {
+			return fmt.Errorf("configure watched_paths: %w", err)
+		}
+	}
+	return nil
+}
+
 // counters sums the watchers' per-CPU counters.
 func (w *watcher) counters() (Counters, error) {
 	key := make([]byte, 4)
