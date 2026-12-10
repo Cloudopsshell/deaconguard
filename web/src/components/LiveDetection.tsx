@@ -216,6 +216,25 @@ export function RuntimeTab({
       </Link>
     </p>
   );
+  const watched = data.watched ?? [];
+  const checkOnly = status?.check_only ?? [];
+  const watchedNote = watched.length > 0 && (
+    <p className="text-xs text-slate-500 dark:text-slate-400">
+      {watched.length === 1 ? "1 chosen file or folder is" : `${watched.length} chosen files and folders are`} watched here:{" "}
+      <span className="font-mono">{watched.map((watch) => watch.path).join(", ")}</span>.
+      {checkOnly.length > 0 && (
+        <>
+          {" "}
+          This machine's kernel has no room to watch{" "}
+          <span className="font-mono">{checkOnly.join(", ")}</span> as {checkOnly.length === 1 ? "it changes" : "they change"}, so only the periodic check,
+          every 10 minutes, covers {checkOnly.length === 1 ? "it" : "them"}.
+        </>
+      )}{" "}
+      <Link className="underline" to="/settings#live-watched">
+        Watched files
+      </Link>
+    </p>
+  );
   const clusterLink = follows && (
     <Link className="text-indigo-600 hover:underline dark:text-indigo-300" to={`/hosts/${follows.id}?tab=runtime`}>
       {follows.name}
@@ -322,6 +341,7 @@ export function RuntimeTab({
         </Card>
         {data.alerts.length > 0 && <AlertsTable alerts={data.alerts} scopesFor={scopesFor} />}
         {allowNote}
+        {watchedNote}
       </div>
     );
   }
@@ -453,6 +473,7 @@ export function RuntimeTab({
       </Card>
       <AlertsTable alerts={data.alerts} cluster={cluster} scopesFor={scopesFor} />
       {allowNote}
+      {watchedNote}
       <p className="text-xs text-slate-500 dark:text-slate-400">
         What live detection watches, and what it doesn't:{" "}
         <a

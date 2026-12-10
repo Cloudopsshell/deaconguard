@@ -60,6 +60,7 @@ func runLive(ctx context.Context, current *atomic.Pointer[serverClient], log *ag
 			}
 			detector.SetEnabled(reply.Enabled)
 			detector.SetAllowlist(reply.Allow)
+			detector.SetWatches(reply.Watch)
 			if reply.Test {
 				detector.AskTest()
 			}

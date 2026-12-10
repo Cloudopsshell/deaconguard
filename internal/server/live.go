@@ -63,13 +63,18 @@ func (h *agentHub) agentLive(w http.ResponseWriter, r *http.Request, host store.
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
+	watches, err := store.LiveWatchesFor(host.ID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
 	if test && enabled {
 		_ = store.TakeLiveTest(host.ID)
 	}
 	if h.onLive != nil {
 		h.onLive(host, previous, report.Status, report.Alerts)
 	}
-	writeJSON(w, http.StatusOK, agentapi.LiveReply{Enabled: enabled, Test: test && enabled, Allow: allow})
+	writeJSON(w, http.StatusOK, agentapi.LiveReply{Enabled: enabled, Test: test && enabled, Allow: allow, Watch: watches})
 }
 
 // liveReported logs and notifies what an agent's report brought: alerts,
@@ -175,6 +180,8 @@ type liveResponse struct {
 	Alerts []store.LiveAlert `json:"alerts"`
 	// Allow is what the allowlist does here.
 	Allow store.LiveAllowSummary `json:"allow"`
+	// Watched is the paths chosen to watch here.
+	Watched []live.Watch `json:"watched"`
 	// Nodes is each node's live detection, for a cluster.
 	Nodes []nodeLive `json:"nodes,omitempty"`
 }
@@ -200,6 +207,10 @@ func (s *Server) getLive(w http.ResponseWriter, r *http.Request) {
 	}
 	response := liveResponse{Status: status}
 	if response.Allow, err = store.HostLiveAllow(host); err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	if response.Watched, err = store.LiveWatchesFor(host.ID); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}

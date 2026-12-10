@@ -8,6 +8,16 @@ upgrade notes.
 
 ## [Unreleased]
 
+## [1.41.0] - 2026-12-11
+
+### Added
+
+- **Watched files: choose what live detection watches.** Beyond accounts, sudo rules, SSH keys, scheduled jobs and startup files, admins can now watch their own files and folders (file integrity monitoring), such as a web root, an app's settings, certificates or `/usr/local/bin`: **Settings → Watched files**, for a host, a cluster or all hosts, with a severity for each, up to 32 a machine. A change is alert `DG-RT-014`, as it happens, with the program, account and container that made it; and a check every 10 minutes, which reads only file details, never contents, catches what the kernel can't see: files deleted, permissions or owners changed, and files written by a relative path. Package updates aren't alerted on. The kernel's filter takes 33 chosen paths on Linux 5.8 and later and 9 on older kernels; the periodic check covers the rest, and the host's Runtime tab says which. API: `GET`, `POST`, `PUT` and `DELETE /api/live/watched`. Agents 1.41.0 and later.
+
+### Changed
+
+- **Database schema 37:** a table for the watched paths, and two columns for what each machine watches.
+
 ## [1.40.0] - 2026-12-10
 
 ### Added

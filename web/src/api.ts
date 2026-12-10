@@ -107,6 +107,9 @@ export interface LiveStatus {
   /** For a cluster: its node agents, and how many have detection active. */
   nodes?: number;
   nodes_active?: number;
+  /** The chosen paths the kernel watches as they change, and those only the periodic check covers (1.41.0 and later). */
+  watched?: number;
+  check_only?: string[];
 }
 
 /** One live detection alert. */
@@ -171,6 +174,27 @@ export interface LiveAllowInput extends LiveAllowMatch {
   note: string;
 }
 
+/** A file or folder chosen for live detection to watch (1.41.0 and later). */
+export interface LiveWatch {
+  id: number;
+  path: string;
+  severity: Severity;
+  /** The host or cluster it applies to; empty for every host. */
+  host_id: string;
+  scope: string;
+  note: string;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LiveWatchInput {
+  path: string;
+  severity: string;
+  host_id: string;
+  note: string;
+}
+
 /** Settings → Live detection: whether new machines start with it on, and how many machines have it. */
 export interface LiveOverview {
   new_hosts: boolean;
@@ -187,6 +211,8 @@ export interface LiveDetail {
   nodes?: { host_id: string; host: string; excluded?: boolean; status: LiveStatus | null }[];
   /** The allowlist rules that apply here, and what they skipped here (1.33.0 and later). */
   allow?: { rules: number; skipped: number; last_at?: string };
+  /** The paths chosen to watch here (1.41.0 and later). */
+  watched?: { id: number; path: string; severity: Severity }[];
 }
 
 /** A started scan; for a cluster, also how many of its nodes' scans started. */
@@ -1701,6 +1727,10 @@ export const api = {
   addLiveAllow: (rule: LiveAllowInput) => request<LiveAllow>("POST", "/api/live/allowlist", rule),
   updateLiveAllow: (id: number, rule: LiveAllowInput) => request<LiveAllow>("PUT", `/api/live/allowlist/${id}`, rule),
   removeLiveAllow: (id: number) => request<void>("DELETE", `/api/live/allowlist/${id}`),
+  liveWatched: () => request<LiveWatch[]>("GET", "/api/live/watched"),
+  addLiveWatch: (watch: LiveWatchInput) => request<LiveWatch>("POST", "/api/live/watched", watch),
+  updateLiveWatch: (id: number, watch: LiveWatchInput) => request<LiveWatch>("PUT", `/api/live/watched/${id}`, watch),
+  removeLiveWatch: (id: number) => request<void>("DELETE", `/api/live/watched/${id}`),
   renameHost: (hostId: string, name: string) => request<Host>("PATCH", `/api/hosts/${hostId}`, { name }),
   startScan: (hostId: string, checks: CheckId[]) => request<StartedScan>("POST", `/api/hosts/${hostId}/scans`, { checks }),
   setExcluded: (hostId: string, excluded: boolean) => request<Host>("PUT", `/api/hosts/${hostId}/excluded`, { excluded }),

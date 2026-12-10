@@ -451,7 +451,7 @@ By default checks run as the user running DeaconGuard, which cannot see other us
 
 ## Live detection
 
-Between scans, the agent watches its machine, the machine's containers, and Kubernetes nodes with the node agent, as attacks happen. Its own small watchers, loaded into the Linux kernel, see every program that starts, every write to a few sensitive files, the connections that matter, processes becoming root, kernel modules loaded and processes taking control of others; its rules raise an alert within seconds:
+Between scans, the agent watches its machine, the machine's containers, and Kubernetes nodes with the node agent, as attacks happen. Its own small watchers, loaded into the Linux kernel, see every program that starts, every write to a few sensitive files and to those you choose, the connections that matter, processes becoming root, kernel modules loaded and processes taking control of others; its rules raise an alert within seconds:
 
 | Rule | Alert |
 | --- | --- |
@@ -463,12 +463,13 @@ Between scans, the agent watches its machine, the machine's containers, and Kube
 | `DG-RT-021` | a program from `/tmp`, `/var/tmp`, `/dev/shm` or memory, or one it started, connects out |
 | `DG-RT-022` | a connection to a port crypto-mining pools use, on the internet |
 | `DG-RT-010` to `DG-RT-013` | accounts, sudo rules, SSH keys and the SSH server's settings, scheduled jobs, services and `/etc/ld.so.preload` are written, but not by the package manager |
+| `DG-RT-014` | a file under a path you chose to watch, such as a web root or `/usr/local/bin`, is written, created, deleted, or has its permissions or owner changed |
 | `DG-RT-030` | a process becomes root without sudo or another setuid program |
 | `DG-RT-031` | a kernel module is loaded, other than the system's drivers by modprobe or udev |
 | `DG-RT-032` | a process takes control of another with ptrace, outside a debugger at a terminal |
 | `DG-RT-033` | a process writes into another process's memory |
 
-Alerts from containers name the container and image, and in Kubernetes the namespace and pod; the Runtime tab filters by them. **Don't alert on this again** on an alert, or **Settings → Live detection allowlist**, skips what's expected on a host, a cluster or everywhere, such as a backup tool's kernel module: matching alerts are counted, never hidden without a trace, and every rule names one alert and at least one program, file, image, container or namespace.
+Alerts from containers name the container and image, and in Kubernetes the namespace and pod; the Runtime tab filters by them. **Don't alert on this again** on an alert, or **Settings → Live detection allowlist**, skips what's expected on a host, a cluster or everywhere, such as a backup tool's kernel module: matching alerts are counted, never hidden without a trace, and every rule names one alert and at least one program, file, image, container or namespace. **Settings → Watched files** adds files and folders of your own to watch, for a host, a cluster or everywhere: changes are alerted on as they happen, and a check every 10 minutes catches deletions and permission changes too.
 
 It's off until you turn it on, for a server on its **Runtime** tab, for a Kubernetes cluster and all its nodes with the switch on the cluster's page, or for everything (and new servers) under **Settings → Live detection**; scans, schedules and notifications work the same either way. It needs Linux 4.18 or later, RHEL 8, Ubuntu 20.04 and Debian 10 included, and the agent 1.27.0 or later (1.36.0 on kernels before 5.8). Each host's **Runtime** tab shows whether it runs, its alerts, and **Send a test alert**; the Hosts list and the dashboard show which hosts are watched. Only alerts leave the machine. At rest the agent uses about 20 ms of CPU a minute for it. See [Live detection](https://docs.deaconguard.io/usage/live-detection) for what it watches, what it doesn't yet, and where it can't run (serverless and sandboxed containers, Macs).
 
