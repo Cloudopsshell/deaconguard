@@ -1,18 +1,20 @@
 ---
-title: Dockerfiles and Kubernetes manifests
-description: Check Dockerfiles, Containerfiles and Kubernetes manifests in a pipeline, before anything is built or deployed, against the Pod Security Standards and the NSA/CISA hardening guide.
+title: Dockerfiles, manifests and cloud templates
+description: Check Dockerfiles, Kubernetes manifests, Terraform and CloudFormation in a pipeline, before anything is built or deployed, for risky settings such as root containers, public buckets and open firewalls.
 ---
 
-`deaconguard config scan` checks the files that build and deploy containers, before anything is built or deployed: Dockerfiles (and Containerfiles), and Kubernetes manifests. It reads them as text, and builds, applies and runs nothing. It needs DeaconGuard 1.4.0 or later.
+`deaconguard config scan` checks the files that build and deploy containers and cloud resources, before anything is built or deployed: Dockerfiles (and Containerfiles), Kubernetes manifests and, from 1.40.0, [Terraform and CloudFormation](#terraform-and-cloudformation). It reads them as text, and builds, applies and runs nothing; it never contacts a cloud account. It needs DeaconGuard 1.4.0 or later.
 
 ```bash
 deaconguard config scan .
 deaconguard config scan Dockerfile deploy/ --fail-on high
 helm template shop ./chart | deaconguard config scan - --fail-on high
 kubectl kustomize deploy/production | deaconguard config scan -
+deaconguard config scan infra/ --fail-on high
+terraform show -json plan.out | deaconguard config scan -
 ```
 
-A folder is searched for `Dockerfile`, `Containerfile`, `Dockerfile.*`, `*.dockerfile`, `*.yaml` and `*.yml`; hidden folders, `node_modules` and `vendor` are left out. YAML files that aren't Kubernetes objects, such as CI workflows or Compose files, are skipped. `-` reads standard input.
+A folder is searched for `Dockerfile`, `Containerfile`, `Dockerfile.*`, `*.dockerfile`, `*.yaml`, `*.yml`, `*.tf`, `*.tf.json`, `terraform.tfvars`, `*.auto.tfvars` and `*.json`; hidden folders (`.terraform` too), `node_modules` and `vendor` are left out. YAML and JSON files that aren't Kubernetes objects, CloudFormation templates or Terraform plans, such as CI workflows, Compose files or `package.json`, are skipped. `-` reads standard input.
 
 **Helm charts** are templates, so render them first with `helm template`, with the values you deploy, and pipe the output in. A template file met in a folder is skipped, and the command says so.
 
@@ -39,11 +41,13 @@ Some findings are true and intended: a node agent needs the node's processes, fo
   ```
 
 - **Dockerfile:** a comment anywhere in it: `# deaconguard:ignore DG-DF-011`.
+- **Terraform:** a comment inside the resource, or on the line above it: `# deaconguard:ignore DG-AWS-003`. In `.tf.json`, a `"//"` key in the resource with the same text.
+- **CloudFormation:** a comment in the resource, or on the line above it, as for Terraform, or `deaconguard.io/ignore: "DG-AWS-005"` in the resource's `Metadata`, the only way in JSON templates.
 - **Everywhere:** `--skip DG-DF-011,DG-K8S-013` leaves rules out of one run.
 
 ## Rules
 
-`deaconguard config rules` lists them. The Kubernetes rules follow the Kubernetes [Pod Security Standards](https://kubernetes.io/docs/concepts/security/pod-security-standards/) (baseline, then restricted) and the NSA/CISA Kubernetes Hardening Guidance (version 1.2); the Dockerfile rules, Docker's build best practices. Each finding says how to fix it. Secret values are never shown, only their names.
+`deaconguard config rules` lists them. The Kubernetes rules follow the Kubernetes [Pod Security Standards](https://kubernetes.io/docs/concepts/security/pod-security-standards/) (baseline, then restricted) and the NSA/CISA Kubernetes Hardening Guidance (version 1.2); the Dockerfile rules, Docker's build best practices; the cloud rules, the mistakes that most often expose a cloud account. Each finding says how to fix it. Secret values are never shown, only their names.
 
 ### Dockerfiles
 
@@ -89,3 +93,43 @@ Pods and the workloads that run them (Deployment, StatefulSet, DaemonSet, Replic
 | `DG-K8S-021` | High | A role grants every action on every resource | RBAC good practices |  |
 | `DG-K8S-022` | Medium | A role can read secrets | RBAC good practices | V-274884 |
 | `DG-K8S-023` | High | A role can escalate privileges | RBAC good practices |  |
+
+## Terraform and CloudFormation
+
+From 1.40.0, `config scan` checks AWS, Google Cloud and Azure resources in Terraform, and AWS resources in CloudFormation templates.
+
+- **Terraform** is read a folder at a time, as Terraform reads a module: its `.tf` and `.tf.json` files, with each variable's `default`, then `terraform.tfvars` and `*.auto.tfvars`, and `locals`, filled in. A value only known when Terraform runs, such as a function's result or another resource's ID, is never reported. Modules from a registry aren't downloaded; a local module's folder is checked on its own.
+- **A saved plan** has every value Terraform worked out, modules from a registry included. Save it as JSON and check that: `terraform plan -out plan.out`, then `terraform show -json plan.out > plan.json` and `deaconguard config scan plan.json`, or pipe it in as above. In a plan, a value only known after apply isn't reported, and null is the provider's default.
+- **CloudFormation** templates, YAML or JSON, are found by their `AWSTemplateFormatVersion` or their `AWS::` resources. A `Ref` to a parameter with a `Default` is read as the default; other intrinsic functions (`!Sub`, `!GetAtt`, `Fn::If` ...) aren't known, so aren't reported.
+
+```text
+Checked 3 files: 3 findings (2 high, 1 medium)
+  HIGH     infra/main.tf:56 aws_security_group.web: port 22 (SSH) open to 0.0.0.0/0 [DG-AWS-003]
+  HIGH     infra/main.tf:90 aws_db_instance.orders: publicly_accessible = true [DG-AWS-008]
+  MEDIUM   infra/main.tf:90 aws_db_instance.orders: storage_encrypted isn't true [DG-AWS-005]
+```
+
+The [GitHub Action](./ci-cd.md#github-actions) runs it with `scan: config`, and the GitLab template's config job too.
+
+| Rule | Severity | Finding | Cloud |
+| --- | --- | --- | --- |
+| `DG-AWS-001` | High | An S3 bucket is open to everyone: a public ACL, or a bucket policy that allows everyone with no condition | AWS |
+| `DG-AWS-002` | Medium | An S3 public access block is turned off | AWS |
+| `DG-AWS-003` | High | A security group opens SSH, RDP or every port to the internet | AWS |
+| `DG-AWS-004` | High | A security group opens a database port to the internet | AWS |
+| `DG-AWS-005` | Medium | Stored data isn't encrypted: EBS volumes, RDS databases and clusters, EFS file systems, ElastiCache | AWS |
+| `DG-AWS-006` | High | An IAM policy allows every action on every resource | AWS |
+| `DG-AWS-007` | Medium | An IAM policy allows all of a service's actions (`s3:*`) on every resource | AWS |
+| `DG-AWS-008` | High | A database is reachable from the internet (`publicly_accessible`) | AWS |
+| `DG-AWS-009` | Medium | An instance or launch template allows the old metadata service (IMDSv1) | AWS |
+| `DG-AWS-010` | Medium | An EKS cluster's API is open to the whole internet | AWS |
+| `DG-AWS-011` | High | Anyone can assume an IAM role | AWS |
+| `DG-GCP-001` | High | A firewall rule opens SSH, RDP, a database port or every port to the internet | Google Cloud |
+| `DG-GCP-002` | High | A Cloud Storage bucket is open to everyone (`allUsers`, `allAuthenticatedUsers`) | Google Cloud |
+| `DG-GCP-003` | High | A Cloud SQL instance accepts connections from the whole internet | Google Cloud |
+| `DG-AZ-001` | High | A network security rule opens SSH, RDP, a database port or every port to the internet | Azure |
+| `DG-AZ-002` | High | A storage container is open to everyone | Azure |
+| `DG-AZ-003` | Medium | A storage account accepts plain HTTP or TLS older than 1.2 | Azure |
+| `DG-CLOUD-001` | High | A password is written in the template, rather than read from a secret store | Any |
+
+The database ports are those of MySQL, PostgreSQL, SQL Server, Oracle, Redis, MongoDB, Elasticsearch, Memcached, Cassandra and CouchDB.

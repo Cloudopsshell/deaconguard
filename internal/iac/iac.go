@@ -1,8 +1,10 @@
-// Package iac checks the files that build and deploy containers, before
-// anything is built or deployed: Dockerfiles (and Containerfiles) and
-// Kubernetes manifests. The Kubernetes rules follow the Kubernetes Pod
-// Security Standards (baseline and restricted) and the NSA/CISA Kubernetes
-// Hardening Guide. Files are read as text; nothing is built, applied or run.
+// Package iac checks the files that build and deploy containers and cloud
+// resources, before anything is built or deployed: Dockerfiles (and
+// Containerfiles), Kubernetes manifests, Terraform (configuration and saved
+// plans) and CloudFormation templates. The Kubernetes rules follow the
+// Kubernetes Pod Security Standards (baseline and restricted) and the
+// NSA/CISA Kubernetes Hardening Guide. Files are read as text; nothing is
+// built, applied or run, and no cloud account is contacted.
 package iac
 
 import (
@@ -54,7 +56,7 @@ type Rule struct {
 
 // Rules lists every rule.
 func Rules() []Rule {
-	all := append(append([]Rule{}, dockerfileRules...), kubernetesRules...)
+	all := append(append(append([]Rule{}, dockerfileRules...), kubernetesRules...), cloudRules...)
 	for index := range all {
 		all[index].STIG = kubernetesSTIG[all[index].ID]
 	}
@@ -63,7 +65,7 @@ func Rules() []Rule {
 }
 
 func ruleByID(id string) Rule {
-	for _, rule := range append(dockerfileRules, kubernetesRules...) {
+	for _, rule := range append(append(append([]Rule{}, dockerfileRules...), kubernetesRules...), cloudRules...) {
 		if rule.ID == id {
 			rule.STIG = kubernetesSTIG[id]
 			return rule
@@ -94,33 +96,52 @@ func isYAML(name string) bool {
 	return strings.HasSuffix(lower, ".yaml") || strings.HasSuffix(lower, ".yml")
 }
 
-// Scan checks files and folders. "-" reads standard input as Kubernetes
-// YAML, such as the output of helm template or kubectl kustomize; a file
-// named as an argument is checked whatever its name.
+// Scan checks files and folders. "-" reads standard input: Kubernetes YAML,
+// such as the output of helm template or kubectl kustomize, a CloudFormation
+// template, or a Terraform plan from terraform show -json. A file named as
+// an argument is checked whatever its name.
 func Scan(paths []string, stdin io.Reader) (Result, error) {
 	result := Result{Files: []string{}, Findings: []Finding{}}
-	check := func(name, display string, data []byte, forceKind string) {
+	add := func(display string, findings []Finding, notes []string) {
+		result.Files = append(result.Files, display)
+		result.Findings = append(result.Findings, findings...)
+		result.Notes = append(result.Notes, notes...)
+	}
+	// check checks a file that isn't Terraform configuration. named is set
+	// for a file given as an argument.
+	check := func(name, display string, data []byte, named bool) {
 		if bytes.IndexByte(data, 0) >= 0 {
 			return // binary
 		}
-		result.Files = append(result.Files, display)
-		kind := forceKind
-		if kind == "" {
-			if IsDockerfile(name) {
-				kind = "dockerfile"
-			} else {
-				kind = "yaml"
+		lower := strings.ToLower(name)
+		switch {
+		case name != "-" && IsDockerfile(name):
+			add(display, checkDockerfile(display, string(data), dockerignoreNear(name)), nil)
+		case isPlanJSON(data):
+			findings, notes := checkTerraformPlan(display, data)
+			add(display, findings, notes)
+		case strings.HasSuffix(lower, ".json") || (name == "-" && bytes.HasPrefix(bytes.TrimSpace(data), []byte("{"))):
+			if looksLikeCloudFormationJSON(data) {
+				findings, notes := checkManifests(display, data)
+				add(display, findings, notes)
+			} else if named {
+				result.Notes = append(result.Notes, display+": not a Terraform plan or a CloudFormation template, so not checked")
 			}
+		case named && !isYAML(name) && name != "-":
+			add(display, checkDockerfile(display, string(data), dockerignoreNear(name)), nil)
+		default:
+			findings, notes := checkManifests(display, data)
+			add(display, findings, notes)
 		}
-		var findings []Finding
-		var notes []string
-		if kind == "dockerfile" {
-			findings = checkDockerfile(display, string(data), dockerignoreNear(name))
-		} else {
-			findings, notes = checkManifests(display, data)
+	}
+	// Terraform files are checked a folder at a time, after the walk.
+	terraform := map[string][]tfFile{}
+	var folders []string
+	addTerraform := func(dir, display string, data []byte) {
+		if _, seen := terraform[dir]; !seen {
+			folders = append(folders, dir)
 		}
-		result.Findings = append(result.Findings, findings...)
-		result.Notes = append(result.Notes, notes...)
+		terraform[dir] = append(terraform[dir], tfFile{display: display, data: data})
 	}
 	for _, target := range paths {
 		if target == "-" {
@@ -131,7 +152,7 @@ func Scan(paths []string, stdin io.Reader) (Result, error) {
 			if len(data) > maxFileBytes {
 				return result, fmt.Errorf("standard input is larger than %d MB", maxFileBytes>>20)
 			}
-			check("-", "-", data, "yaml")
+			check("-", "-", data, true)
 			continue
 		}
 		info, err := os.Stat(target)
@@ -143,9 +164,14 @@ func Scan(paths []string, stdin io.Reader) (Result, error) {
 			if err != nil {
 				return result, err
 			}
-			check(target, filepath.ToSlash(target), data, map[bool]string{true: "dockerfile", false: "yaml"}[IsDockerfile(target)])
+			if IsTerraform(target) {
+				addTerraform("named:"+filepath.Dir(target), filepath.ToSlash(target), data)
+				continue
+			}
+			check(target, filepath.ToSlash(target), data, true)
 			continue
 		}
+		count := 0
 		err = filepath.WalkDir(target, func(full string, entry fs.DirEntry, err error) error {
 			if err != nil {
 				return nil
@@ -156,12 +182,14 @@ func Scan(paths []string, stdin io.Reader) (Result, error) {
 				}
 				return nil
 			}
-			if !entry.Type().IsRegular() || (!IsDockerfile(full) && !isYAML(full)) {
+			lower := strings.ToLower(entry.Name())
+			if !entry.Type().IsRegular() || (!IsDockerfile(full) && !isYAML(full) && !IsTerraform(full) && !strings.HasSuffix(lower, ".json")) {
 				return nil
 			}
-			if len(result.Files) >= maxFiles {
+			if count >= maxFiles {
 				return fmt.Errorf("more than %d files to check under %s", maxFiles, target)
 			}
+			count++
 			data, err := readLimited(full)
 			if err != nil {
 				result.Notes = append(result.Notes, err.Error())
@@ -171,12 +199,25 @@ func Scan(paths []string, stdin io.Reader) (Result, error) {
 			if rel, err := filepath.Rel(target, full); err == nil && target != "." {
 				display = filepath.ToSlash(filepath.Join(target, rel))
 			}
-			check(full, display, data, "")
+			if IsTerraform(full) {
+				addTerraform(filepath.Dir(full), display, data)
+				return nil
+			}
+			check(full, display, data, false)
 			return nil
 		})
 		if err != nil {
 			return result, err
 		}
+	}
+	for _, dir := range folders {
+		files := terraform[dir]
+		findings, notes := checkTerraformModule(files)
+		for _, file := range files {
+			result.Files = append(result.Files, file.display)
+		}
+		result.Findings = append(result.Findings, findings...)
+		result.Notes = append(result.Notes, notes...)
 	}
 	sort.SliceStable(result.Findings, func(i, j int) bool {
 		a, b := result.Findings[i], result.Findings[j]

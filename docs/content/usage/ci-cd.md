@@ -3,7 +3,7 @@ title: Images in CI/CD pipelines
 description: Check a container image, an image archive or a project folder in a pipeline, fail the build on what matters, and publish SARIF, JUnit or SBOM reports.
 ---
 
-`deaconguard image scan` checks an image in a pipeline, before it is pushed or deployed, [`deaconguard config scan`](./config-checks.md) checks its Dockerfile and Kubernetes manifests, and [`deaconguard secrets scan`](./secrets.md#in-project-folders) (1.37.0 and later) looks for passwords, keys and tokens in the project's files. It reads the image as data and never runs it, so it needs no Docker daemon, no root and no DeaconGuard server. It needs DeaconGuard 1.4.0 or later.
+`deaconguard image scan` checks an image in a pipeline, before it is pushed or deployed, [`deaconguard config scan`](./config-checks.md) checks its Dockerfile, Kubernetes manifests, Terraform and CloudFormation (1.40.0 and later), and [`deaconguard secrets scan`](./secrets.md#in-project-folders) (1.37.0 and later) looks for passwords, keys and tokens in the project's files. It reads the image as data and never runs it, so it needs no Docker daemon, no root and no DeaconGuard server. It needs DeaconGuard 1.4.0 or later.
 
 ## What it can check
 
@@ -151,7 +151,7 @@ A refused upload in a private repository without Code Security: the image passed
 
 | Input | Default | |
 | --- | --- | --- |
-| `scan` | `image` | `image`, `config` for Dockerfiles and Kubernetes manifests, or `secrets` for passwords, keys and tokens in files (1.37.0 and later) |
+| `scan` | `image` | `image`, `config` for Dockerfiles, Kubernetes manifests, Terraform and CloudFormation, or `secrets` for passwords, keys and tokens in files (1.37.0 and later) |
 | `target` | | The image or path; for `config` and `secrets`, files and folders separated by spaces |
 | `fail-on` | | `critical`, `high`, `medium` or `low` fails the step; empty only reports |
 | `fail-on-quantum` | `false` | Images: `true` fails the step when the image's OpenSSL or OpenSSH has no [post-quantum key exchange](./quantum.md) (1.39.0 and later) |

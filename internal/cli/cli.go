@@ -557,9 +557,11 @@ Scanning:
                                        does --fail-on-quantum when its OpenSSL or OpenSSH has no
                                        post-quantum key exchange
   deaconguard config scan PATH... [--fail-on SEVERITY] [--skip RULE,...] [--format table|json|sarif|junit] [--output FILE]
-                                       check Dockerfiles and Kubernetes manifests (folders are walked;
-                                       - reads helm template or kubectl kustomize output); exits with
-                                       status 4 at or above --fail-on
+                                       check Dockerfiles, Kubernetes manifests, Terraform (.tf, .tf.json,
+                                       saved plans from terraform show -json) and CloudFormation
+                                       templates (folders are walked; - reads helm template, kubectl
+                                       kustomize or terraform show -json output); exits with status 4
+                                       at or above --fail-on
   deaconguard config rules             list the rules
   deaconguard secrets scan PATH... [--fail-on SEVERITY] [--skip RULE,...] [--format table|json|sarif|junit] [--output FILE]
                                        look for passwords, private keys and tokens in a project's files,

@@ -1,6 +1,6 @@
-# DeaconGuard for GitLab CI: check an image, or the Dockerfiles and Kubernetes
-# manifests of a project, and show the results as test reports. Nothing is
-# run; the jobs need no Docker and no privileges.
+# DeaconGuard for GitLab CI: check an image, or the Dockerfiles, Kubernetes
+# manifests, Terraform and CloudFormation of a project, and show the results
+# as test reports. Nothing is run; the jobs need no Docker and no privileges.
 #
 # Include it at a release, and extend its jobs:
 #
@@ -73,9 +73,9 @@
       junit: deaconguard-image.xml
       cyclonedx: deaconguard-image.cdx.json
 
-# Checks the Dockerfiles and Kubernetes manifests in DEACONGUARD_TARGET,
-# the project by default. For a Helm chart, render it in an earlier job and
-# check the output.
+# Checks the Dockerfiles, Kubernetes manifests, Terraform and CloudFormation
+# in DEACONGUARD_TARGET, the project by default. For a Helm chart, render it
+# in an earlier job and check the output.
 .deaconguard-config:
   extends: .deaconguard
   variables:
