@@ -11,7 +11,7 @@ Releases with nothing to do say so. The last 10 minor lines (now 1.31 to 1.40) a
 
 | Release | Released | What to do |
 | --- | --- | --- |
-| [1.40.0](./v1-40/v1-40-0.md) | 2026-12-09 | Nothing to do. Pipelines that run `config scan` on a whole project also check its Terraform and CloudFormation, so may show new findings |
+| [1.40.0](./v1-40/v1-40-0.md) | 2026-12-10 | Nothing to do. Pipelines that run `config scan` on a whole project also check its Terraform and CloudFormation, so may show new findings |
 | [1.39.0](./v1-39/v1-39-0.md) | 2026-12-09 | Back up: database schema 36. Quantum readiness scores show once the check runs again; pin the GitHub Action to `v1.39.0` for `fail-on-quantum` |
 | [1.38.0](./v1-38/v1-38-0.md) | 2026-12-09 | Nothing to do. Upgrade the agents for the Quantum readiness check |
 | [1.37.0](./v1-37/v1-37-0.md) | 2026-12-09 | Nothing to do. Upgrade the agents for the Secrets in files check; the first scan of each image reads its layers again |
