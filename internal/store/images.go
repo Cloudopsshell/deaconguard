@@ -56,15 +56,18 @@ type Image struct {
 // ImageScan is one check of an image. Only a succeeded scan has a digest and
 // a result; Result is the checked image as JSON, a checks.ContainerResult.
 type ImageScan struct {
-	ID         string          `json:"id"`
-	ImageID    string          `json:"image_id"`
-	Status     string          `json:"status"`
-	Error      string          `json:"error,omitempty"`
-	Digest     string          `json:"digest,omitempty"`
-	OS         string          `json:"os,omitempty"`
-	Severity   SeverityCounts  `json:"severity"`
-	Exploited  int             `json:"exploited"`
-	Fixable    int             `json:"fixable"`
+	ID        string         `json:"id"`
+	ImageID   string         `json:"image_id"`
+	Status    string         `json:"status"`
+	Error     string         `json:"error,omitempty"`
+	Digest    string         `json:"digest,omitempty"`
+	OS        string         `json:"os,omitempty"`
+	Severity  SeverityCounts `json:"severity"`
+	Exploited int            `json:"exploited"`
+	Fixable   int            `json:"fixable"`
+	// Signature is the state of the image's signature, as signatures.Result
+	// has it; empty for a scan before 1.43.0.
+	Signature  string          `json:"signature,omitempty"`
 	Result     json.RawMessage `json:"result,omitempty"`
 	StartedBy  string          `json:"started_by"`
 	StartedAt  string          `json:"started_at"`
@@ -319,7 +322,7 @@ func DeleteImage(id string) (Image, error) {
 }
 
 // imageScanSummary leaves out the result, which can be large.
-const imageScanSummary = `id, image_id, status, error, digest, os, critical, high, medium, low, unknown, exploited, fixable,
+const imageScanSummary = `id, image_id, status, error, digest, os, critical, high, medium, low, unknown, exploited, fixable, signature,
 	started_by, started_at, finished_at`
 
 func scanImageScan(row rowScanner, withResult bool) (ImageScan, error) {
@@ -327,7 +330,7 @@ func scanImageScan(row rowScanner, withResult bool) (ImageScan, error) {
 	var result string
 	fields := []any{&scan.ID, &scan.ImageID, &scan.Status, &scan.Error, &scan.Digest, &scan.OS,
 		&scan.Severity.Critical, &scan.Severity.High, &scan.Severity.Medium, &scan.Severity.Low, &scan.Severity.Unknown,
-		&scan.Exploited, &scan.Fixable, &scan.StartedBy, &scan.StartedAt, &scan.FinishedAt}
+		&scan.Exploited, &scan.Fixable, &scan.Signature, &scan.StartedBy, &scan.StartedAt, &scan.FinishedAt}
 	if withResult {
 		fields = append(fields, &result)
 	}
@@ -466,9 +469,9 @@ func FinishImageScan(scan ImageScan, tagDigest string) error {
 		return err
 	}
 	_, err = db.Exec(`UPDATE image_scans SET status = ?, digest = ?, os = ?, critical = ?, high = ?, medium = ?, low = ?, unknown = ?,
-		exploited = ?, fixable = ?, result = ?, finished_at = ? WHERE id = ?`,
+		exploited = ?, fixable = ?, signature = ?, result = ?, finished_at = ? WHERE id = ?`,
 		ScanSucceeded, scan.Digest, scan.OS, scan.Severity.Critical, scan.Severity.High, scan.Severity.Medium, scan.Severity.Low,
-		scan.Severity.Unknown, scan.Exploited, scan.Fixable, string(scan.Result), nowText(), scan.ID)
+		scan.Severity.Unknown, scan.Exploited, scan.Fixable, scan.Signature, string(scan.Result), nowText(), scan.ID)
 	if err != nil {
 		return err
 	}

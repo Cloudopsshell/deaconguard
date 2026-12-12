@@ -365,6 +365,11 @@ func migrate(db *sql.DB) error {
 			return err
 		}
 	}
+	if version < 38 {
+		if err := execInTx(db, schemaV38); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -896,6 +901,12 @@ const schemaV30 = `
 ALTER TABLE network_targets ADD COLUMN web INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE network_targets ADD COLUMN web_paths INTEGER NOT NULL DEFAULT 1;
 PRAGMA user_version = 30;`
+
+// schemaV38 keeps whether each scanned image is signed (1.43.0), so the list
+// of images needn't read results. It is empty for scans before that.
+const schemaV38 = `
+ALTER TABLE image_scans ADD COLUMN signature TEXT NOT NULL DEFAULT '';
+PRAGMA user_version = 38;`
 
 // schemaV37 keeps the files and folders chosen for live detection to watch
 // (1.41.0), and how many of them each machine watches.

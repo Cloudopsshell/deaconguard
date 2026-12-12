@@ -23,6 +23,7 @@ import {
   usePage,
 } from "../components/ui";
 import { dateTime, timeAgo } from "../lib/format";
+import { SignatureBadge } from "../components/Signature";
 import { useRefreshAll } from "../lib/hooks";
 import { useCan } from "../lib/role";
 import { ExpandableText, platforms } from "./Images";
@@ -708,6 +709,7 @@ export function RepositoryDetail() {
                         )}
                         <span>{build.fixable} fixed by an update</span>
                       </div>
+                      <SignatureBadge state={build.signature} />
                     </div>
                   ) : (
                     <span className="text-xs break-words text-slate-500 dark:text-slate-400">{build.error}</span>

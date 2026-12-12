@@ -370,7 +370,7 @@ func WatchBuilds(watchID string) ([]WatchBuild, error) {
 		return nil, err
 	}
 	rows, err := db.Query(`SELECT i.id, i.reference, i.watch, s.id, s.image_id, s.status, s.error, s.digest, s.os,
-		s.critical, s.high, s.medium, s.low, s.unknown, s.exploited, s.fixable, s.started_by, s.started_at, s.finished_at
+		s.critical, s.high, s.medium, s.low, s.unknown, s.exploited, s.fixable, s.signature, s.started_by, s.started_at, s.finished_at
 		FROM image_scans s JOIN images i ON i.id = s.image_id
 		WHERE i.repository_watch_id = ? ORDER BY s.started_at DESC, s.rowid DESC LIMIT ?`, watchID, maxWatchBuilds)
 	if err != nil {
@@ -383,7 +383,7 @@ func WatchBuilds(watchID string) ([]WatchBuild, error) {
 		scan := &build.ImageScan
 		if err := rows.Scan(&build.ImageID, &build.Reference, &build.Watched, &scan.ID, &scan.ImageID, &scan.Status, &scan.Error, &scan.Digest, &scan.OS,
 			&scan.Severity.Critical, &scan.Severity.High, &scan.Severity.Medium, &scan.Severity.Low, &scan.Severity.Unknown,
-			&scan.Exploited, &scan.Fixable, &scan.StartedBy, &scan.StartedAt, &scan.FinishedAt); err != nil {
+			&scan.Exploited, &scan.Fixable, &scan.Signature, &scan.StartedBy, &scan.StartedAt, &scan.FinishedAt); err != nil {
 			return nil, err
 		}
 		builds = append(builds, build)

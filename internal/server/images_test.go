@@ -15,6 +15,7 @@ import (
 	"deaconguard/internal/checks"
 	"deaconguard/internal/containers"
 	"deaconguard/internal/images"
+	"deaconguard/internal/signatures"
 	"deaconguard/internal/store"
 )
 
@@ -73,6 +74,32 @@ func TestRegistryLoginsKeepTheirSecrets(t *testing.T) {
 	}
 	if _, found := credentialsFor(t, s, "registry-1.docker.io"); found {
 		t.Fatal("the deleted login is still used")
+	}
+}
+
+func TestImageSignatureIsKept(t *testing.T) {
+	s := newNetworkTestServer(t)
+	cookie := signIn(t, s)
+	s.images.read = func(_ context.Context, _ *images.Client, ref images.Reference, platform string) (containers.Inventory, images.Resolved, error) {
+		return containers.Inventory{Container: containers.Container{Name: ref.String(), Image: ref.String(), Runtime: "registry"}},
+			images.Resolved{Reference: ref, Digest: "sha256:" + strings.Repeat("a", 64), Platform: platform}, nil
+	}
+	s.images.signatures = func(context.Context, *images.Client, images.Resolved) signatures.Result {
+		return signatures.Summarize([]signatures.Signature{{State: signatures.Verified, Signer: "release@example.com", Kind: signatures.KindSignature}})
+	}
+	added := decode[store.Image](t, do(t, s, call{method: http.MethodPost, path: "/api/images", cookie: cookie, body: map[string]any{"reference": "acme/shop:1"}}))
+	s.runQueuedImageScans(context.Background())
+	list := do(t, s, call{method: http.MethodGet, path: "/api/images", cookie: cookie})
+	if !strings.Contains(list.Body.String(), `"signature":"verified"`) {
+		t.Fatalf("the list has no signature: %s", list.Body.String())
+	}
+	scans, err := store.ImageScans(added.ID)
+	if err != nil || len(scans) != 1 {
+		t.Fatalf("scans: %+v %v", scans, err)
+	}
+	detail := do(t, s, call{method: http.MethodGet, path: "/api/image-scans/" + scans[0].ID, cookie: cookie})
+	if !strings.Contains(detail.Body.String(), `"signer":"release@example.com"`) {
+		t.Fatalf("the scan doesn't say who signed: %s", detail.Body.String())
 	}
 }
 

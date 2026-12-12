@@ -545,6 +545,7 @@ Scanning:
                                        from the Quantum readiness check
   deaconguard image scan IMAGE|PATH [--platform linux/amd64] [--fail-on critical|high|medium|low]
                          [--ignore-unfixed] [--skip-secrets] [--fail-on-license KIND] [--fail-on-quantum]
+                         [--fail-on-unsigned] [--signed-by PATTERN] [--signature-key FILE]
                          [--format table|json|sarif|junit|cyclonedx|spdx] [--output FILE]
                                        read an image, without running it, and check it: from its registry
                                        (a login from DEACONGUARD_REGISTRY_USERNAME and _PASSWORD), or a
@@ -555,7 +556,11 @@ Scanning:
                                        licences; --fail-on-license weak-copyleft, strong-copyleft,
                                        network-copyleft or not-open-source exits with status 4 too, as
                                        does --fail-on-quantum when its OpenSSL or OpenSSH has no
-                                       post-quantum key exchange
+                                       post-quantum key exchange; for an image in a registry, also
+                                       checks who signed it (Sigstore): --fail-on-unsigned exits with
+                                       status 4 without a verified signature, --signed-by without one
+                                       by that signer (* stands for any text), and --signature-key
+                                       gives the publisher's public key for an image signed with one
   deaconguard config scan PATH... [--fail-on SEVERITY] [--skip RULE,...] [--format table|json|sarif|junit] [--output FILE]
                                        check Dockerfiles, Kubernetes manifests, Terraform (.tf, .tf.json,
                                        saved plans from terraform show -json) and CloudFormation

@@ -35,8 +35,27 @@ From 1.37.0, [secrets left in the image's files](./secrets.md) count too: each h
 | Exit status | Means |
 | --- | --- |
 | 0 | Checked; nothing at or above `--fail-on` |
-| 4 | Checked; vulnerabilities or secrets at or above `--fail-on`, a licence at or above `--fail-on-license`, or no post-quantum key exchange with `--fail-on-quantum` |
+| 4 | Checked; vulnerabilities or secrets at or above `--fail-on`, a licence at or above `--fail-on-license`, no post-quantum key exchange with `--fail-on-quantum`, or no verified signature with `--fail-on-unsigned` or `--signed-by` |
 | 1 | Not checked: the image couldn't be read, or an option is wrong |
+
+### Require a signature
+
+From 1.43.0, a check of an image in a registry also says [who signed it](./images.md#who-signed-the-image), and can stop the build:
+
+```bash
+deaconguard image scan ghcr.io/acme/shop:4.2 --signed-by 'https://github.com/acme/shop/*'
+```
+
+| Option | Exits with status 4 |
+| --- | --- |
+| `--signed-by PATTERN` | Unless a verified signature is by this signer. `*` stands for any text. Given more than once, any one of them will do |
+| `--fail-on-unsigned` | Unless the image has a verified signature, by anyone |
+
+Prefer `--signed-by`: anyone can sign an image, so `--fail-on-unsigned` alone doesn't show that it is the publisher's. End the pattern's fixed part with a `/`, as above, so that it doesn't also match `acme/shop-copy`.
+
+For an image signed with the publisher's own key, give their public key: `--signature-key cosign.pub --fail-on-unsigned`. DeaconGuard never needs a private key.
+
+Both also fail when the signature couldn't be read or checked. Signatures are kept in registries, so check the image after it is pushed and signed; these options refuse an archive or a folder.
 
 ## Reports
 
@@ -154,6 +173,9 @@ A refused upload in a private repository without Code Security: the image passed
 | `scan` | `image` | `image`, `config` for Dockerfiles, Kubernetes manifests, Terraform and CloudFormation, or `secrets` for passwords, keys and tokens in files (1.37.0 and later) |
 | `target` | | The image or path; for `config` and `secrets`, files and folders separated by spaces |
 | `fail-on` | | `critical`, `high`, `medium` or `low` fails the step; empty only reports |
+| `fail-on-unsigned` | `false` | Images: `true` fails the step when an image in a registry has no [verified signature](#require-a-signature) (1.43.0 and later) |
+| `signed-by` | | Images: fails the step unless this signer signed the image; `*` stands for any text (1.43.0 and later) |
+| `signature-key` | | Images: the publisher's public key file, for an image signed with a key (1.43.0 and later) |
 | `fail-on-quantum` | `false` | Images: `true` fails the step when the image's OpenSSL or OpenSSH has no [post-quantum key exchange](./quantum.md) (1.39.0 and later) |
 | `fail-on-license` | | Images: `weak-copyleft`, `strong-copyleft`, `network-copyleft` or `not-open-source` fails the step on a [licence](./libraries-and-sbom.md#licences) of that kind or one that asks more (1.37.0 and later) |
 | `ignore-unfixed` | `false` | Images: count and report only what an update fixes |
@@ -167,7 +189,7 @@ A refused upload in a private repository without Code Security: the image passed
 | `version` | the action's release | A release such as `@RELEASE@`, `latest`, or `installed` for a `deaconguard` already on the PATH |
 | `cache` | `true` | Keep the advisory data and layer cache between runs |
 
-The `status` output is `0`, or `4` when there were findings at or above `fail-on` or a `fail-on-quantum` or `fail-on-license` check failed; `summary` is `true` when the Summary page got the findings. Pin the action to a release, as above, or to its commit.
+The `status` output is `0`, or `4` when there were findings at or above `fail-on` or a `fail-on-quantum`, `fail-on-license`, `fail-on-unsigned` or `signed-by` check failed; `summary` is `true` when the Summary page got the findings. Pin the action to a release, as above, or to its commit.
 
 For an image in GHCR, use the job's token:
 

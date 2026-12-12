@@ -3,6 +3,7 @@ package checks
 import (
 	"deaconguard/internal/containers"
 	"deaconguard/internal/lifecycle"
+	"deaconguard/internal/signatures"
 )
 
 // Containers is the running-container check. The agent reads each
@@ -53,6 +54,8 @@ type ContainerResult struct {
 	// so Severity doesn't count them.
 	Secrets []Finding `json:"secrets"`
 	Notes   []string  `json:"notes,omitempty"`
+	// Signature is who signed a registry image (1.43.0 and later).
+	Signature *signatures.Result `json:"signature,omitempty"`
 	// Error says why the container's packages couldn't be checked, such as
 	// an unsupported distribution; its libraries are checked anyway.
 	Error string `json:"error,omitempty"`

@@ -8,6 +8,14 @@ upgrade notes.
 
 ## [Unreleased]
 
+## [1.43.0] - 2026-12-13
+
+### Added
+
+- **Who signed an image.** Each check of an image in a registry, on the Images page and with `image scan`, reads the image's signatures and checks them: that the signature is of this image, that its certificate came from the public Sigstore service and was valid and logged, and that the public log has it. The dashboard shows whether each image is signed, and an image's page who signed it and when. Reads `cosign` signatures beside an image or attached to it, and signed build provenance; Notation signatures show as signed, not verified. Nothing is sent to Sigstore: only the registry is asked, for a few small files.
+- `image scan --signed-by PATTERN` exits with status 4 unless that signer signed the image, such as `'https://github.com/acme/shop/*'`; `--fail-on-unsigned` does without a verified signature by anyone; `--signature-key FILE` gives the public key of an image signed with one. The GitHub Action has `signed-by`, `fail-on-unsigned` and `signature-key`.
+- API: image scans have `signature`, and their result `signature` with the signers. Database schema 38.
+
 ## [1.42.0] - 2026-12-12
 
 ### Added

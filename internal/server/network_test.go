@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +12,8 @@ import (
 	"time"
 
 	"deaconguard/internal/agentapi"
+	"deaconguard/internal/images"
+	"deaconguard/internal/signatures"
 	"deaconguard/internal/store"
 )
 
@@ -38,6 +41,10 @@ func newNetworkTestServer(t *testing.T) *Server {
 		t.Fatal(err)
 	}
 	t.Cleanup(s.Close)
+	// Tests that replace how images are read have no registry to ask.
+	s.images.signatures = func(context.Context, *images.Client, images.Resolved) signatures.Result {
+		return signatures.Summarize(nil)
+	}
 	return s
 }
 

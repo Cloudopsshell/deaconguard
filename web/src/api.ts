@@ -1065,6 +1065,8 @@ export interface ContainerResult {
   findings?: CheckFinding[];
   /** Passwords, keys and tokens left in an image's files, masked, worst first (1.37.0 and later). */
   secrets?: CheckFinding[];
+  /** Who signed a registry image (1.43.0 and later). */
+  signature?: ImageSignature;
   notes?: string[];
   error?: string;
 }
@@ -1239,6 +1241,24 @@ export interface RegistryLoginInput {
   secret: string;
 }
 
+/** verified: the signature is right, and by whom is known. unchecked: signed, with a key or in a form DeaconGuard can't check. unknown: couldn't be read. */
+export type SignatureState = "verified" | "unchecked" | "invalid" | "unsigned" | "unknown";
+
+/** Who signed a registry image (server 1.43.0 and later). */
+export interface ImageSignature {
+  state: SignatureState;
+  detail?: string;
+  signatures?: {
+    state: SignatureState;
+    signer?: string;
+    issuer?: string;
+    signed_at?: string;
+    /** provenance: a signed statement of how the image was built. */
+    kind: "signature" | "provenance";
+    detail?: string;
+  }[];
+}
+
 /** One check of a registry image. Only a succeeded scan has a digest and a result. */
 export interface ImageScan {
   id: string;
@@ -1250,6 +1270,8 @@ export interface ImageScan {
   severity: SeverityCounts;
   exploited: number;
   fixable: number;
+  /** Whether the image is signed; missing from scans before 1.43.0. */
+  signature?: SignatureState;
   /** Only GET /api/image-scans/{id} includes it. */
   result?: ContainerResult;
   started_by: string;
