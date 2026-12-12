@@ -83,7 +83,7 @@ Yes. The [Running containers](./usage/containers.md) check reads the packages an
 
 ### How do I check a new server before handing it over?
 
-Run a [server audit](./usage/audits.md): open the host and choose **Run audit**. It runs every check and the 72-control hardening baseline, and grades the server from A to F, with what holds the grade back and how to fix each failed control. To have it ready without asking, turn on **Audit new machines when they enroll** on the **Server audits** page.
+Run a [server audit](./usage/audits.md): open the host and choose **Run audit**. It runs the package, file integrity, malware, configuration and antivirus checks and the 72-control hardening baseline, and grades the server from A to F, with what holds the grade back and how to fix each failed control. To have it ready without asking, turn on **Audit new machines when they enroll** on the **Server audits** page.
 
 ### How do I give a client a report of their server?
 

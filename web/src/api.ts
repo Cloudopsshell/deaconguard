@@ -8,7 +8,7 @@ export type ScanStatus =
   | "failed"
   | "needs_sudo";
 
-export type CheckId = "packages" | "libraries" | "containers" | "integrity" | "malware" | "config" | "changes" | "paths" | "secrets" | "quantum" | "hardening" | "antivirus" | "yara" | "kubernetes";
+export type CheckId = "packages" | "libraries" | "containers" | "integrity" | "malware" | "config" | "changes" | "paths" | "secrets" | "quantum" | "docker" | "hardening" | "antivirus" | "yara" | "kubernetes";
 export type CheckStatus = "completed" | "partial" | "skipped" | "failed";
 
 export interface SeverityCounts {
@@ -1016,6 +1016,19 @@ export interface CheckResult {
   containers?: ContainerResult[];
   /** Set by the quantum readiness check (1.38.0 and later). */
   crypto?: CryptoInventory;
+  /** Set by the Docker host check (1.44.0 and later). */
+  docker?: DockerHost;
+}
+
+/** How a machine's Docker engine is set up, and who can control it. */
+export interface DockerHost {
+  version?: string;
+  running: boolean;
+  rootless?: string[];
+  hosts?: string[];
+  controllers?: { kind: string; name: string; how: string }[];
+  settings?: { name: string; value: string; good: boolean }[];
+  containers: number;
 }
 
 /** What the quantum readiness check read of a machine's cryptography. */

@@ -241,6 +241,9 @@ func (s *Server) scanFinished(host store.Host, scanID string, failure error) {
 	if slices.Contains(record.Checks, checks.Config) {
 		s.newFindings(host, record, scanLink, checks.Config, notify.EventConfig, "MEDIUM", "new configuration finding", "new configuration findings")
 	}
+	if slices.Contains(record.Checks, checks.Docker) {
+		s.newFindings(host, record, scanLink, checks.Docker, notify.EventConfig, "MEDIUM", "new Docker host finding", "new Docker host findings")
+	}
 	if slices.Contains(record.Checks, checks.Changes) {
 		s.newFindings(host, record, scanLink, checks.Changes, notify.EventChanges, "MEDIUM", "change since the previous scan", "changes since the previous scan")
 	}

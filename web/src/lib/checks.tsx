@@ -1,9 +1,9 @@
 import type { ComponentType } from "react";
-import { Atom, Boxes, Bug, Container, FileCheck2, History, KeyRound, Route, Radar, ScanSearch, Ship, ShieldCheck, Skull, SlidersHorizontal } from "lucide-react";
+import { Atom, Boxes, Bug, Container, FileCheck2, History, KeyRound, Route, Radar, ScanSearch, Ship, ShieldCheck, Skull, SlidersHorizontal, Warehouse } from "lucide-react";
 import type { CheckId, CheckStatus, SeverityCounts } from "../api";
 import { severityOrder } from "./format";
 
-export const checkOrder: CheckId[] = ["packages", "libraries", "containers", "integrity", "malware", "config", "changes", "paths", "secrets", "quantum", "antivirus", "yara", "kubernetes"];
+export const checkOrder: CheckId[] = ["packages", "libraries", "containers", "integrity", "malware", "config", "changes", "paths", "secrets", "quantum", "docker", "antivirus", "yara", "kubernetes"];
 
 /** The checks a host runs: a Kubernetes cluster only the Kubernetes check, a machine every other. */
 /** The checks a host runs: a cluster only the Kubernetes check, a Mac the macOS checks, and a machine every other. */
@@ -24,6 +24,7 @@ export const checkMeta: Record<CheckId, { label: string; short: string; icon: Co
   paths: { label: "Attack paths", short: "Paths", icon: Route },
   secrets: { label: "Secrets in files", short: "Secrets", icon: KeyRound },
   quantum: { label: "Quantum readiness", short: "Quantum", icon: Atom },
+  docker: { label: "Docker host", short: "Docker", icon: Warehouse },
   hardening: { label: "Hardening", short: "Hardening", icon: ShieldCheck },
   antivirus: { label: "Antivirus", short: "ClamAV", icon: ScanSearch },
   yara: { label: "Advanced antivirus", short: "YARA", icon: Radar },

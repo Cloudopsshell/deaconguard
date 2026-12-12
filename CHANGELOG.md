@@ -8,6 +8,18 @@ upgrade notes.
 
 ## [Unreleased]
 
+## [1.44.0] - 2026-12-12
+
+### Added
+
+- **Docker host check.** A new check, `docker`, looks at how Docker itself is set up on a machine: whether its API is open to the network or to every local account without a client certificate; who can control it, which is as good as root (the docker group, a socket with loosened permissions, and containers given the socket); settings files and keys others can change or read; and the settings in force: user namespaces, `no-new-privileges`, the system call filter (seccomp), AppArmor or SELinux, cgroups version, log limits, live restore and registries without encryption. With the ufw firewall on, it names the container ports that are open past it. Each finding says what to change, and what that affects. It knows rootless Docker, and a stopped engine is never started. The host's **Docker host** tab lists who can control Docker and its settings. It only reads. Agents 1.44.0 and later.
+- **New configuration findings** notifications include new medium or worse findings of the Docker host check.
+
+### Fixed
+
+- A scan's page opened while the scan runs says so, and shows the report once it's done. It said the scan had produced no report, until reloaded.
+- The documentation said a server audit runs every check; it runs six of them, and says which.
+
 ## [1.43.0] - 2026-12-12
 
 ### Added

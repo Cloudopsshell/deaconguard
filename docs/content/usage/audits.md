@@ -9,7 +9,7 @@ A **server audit** checks one machine from top to bottom in a single run and gra
 
 ## What an audit checks
 
-Every audit runs all of DeaconGuard's [checks](../checks.md):
+Every audit runs these of DeaconGuard's [checks](../checks.md):
 
 - **Package vulnerabilities**, against the distribution's own security advisories.
 - **System file integrity**, against the package manager's checksums.

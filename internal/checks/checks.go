@@ -99,6 +99,10 @@ var definitions = []Definition{
 		Description: "Checks that the SSH server and OpenSSL offer a post-quantum key exchange, so traffic recorded today can't be decrypted by a quantum computer later, and lists the SSH host keys and certificates to replace when post-quantum ones arrive. Takes a second.",
 	},
 	{
+		ID: Docker, Name: "Docker host", Sudo: "recommended",
+		Description: "Checks how Docker itself is set up: whether its API is open to the network, who can control it (accounts, and containers given its socket), and its settings for user namespaces, system call filtering, logs, registries and more. Reads settings only, and doesn't start Docker if it's stopped. Takes a second or two.",
+	},
+	{
 		ID: Antivirus, Name: "Antivirus scan", Sudo: "recommended",
 		Description: "Scans temporary, home, and application directories for malware. Basic runs ClamAV, which the install script sets up; Advanced adds YARA rules.",
 		Warning:     "ClamAV loads its signatures on the host, using about 1 GB of memory, and can take several minutes.",
@@ -218,6 +222,8 @@ type Result struct {
 	Keys []SnapshotItem `json:"keys,omitempty"`
 	// Crypto is what the quantum readiness check read (1.38.0 and later).
 	Crypto *Crypto `json:"crypto,omitempty"`
+	// Docker is what the Docker host check read (1.44.0 and later).
+	Docker *DockerHost `json:"docker,omitempty"`
 }
 
 // Cluster is what the Kubernetes check read of a cluster.
@@ -406,6 +412,8 @@ func Run(id string, executor *Executor, target platform.Platform, now time.Time,
 		result = runSecrets(executor)
 	case Quantum:
 		result = runQuantum(executor)
+	case Docker:
+		result = runDocker(executor)
 	case Antivirus:
 		result = runAntivirus(executor, now, inputs)
 	case YARA:
