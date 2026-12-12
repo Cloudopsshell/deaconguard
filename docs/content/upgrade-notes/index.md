@@ -11,7 +11,7 @@ Releases with nothing to do say so. The last 10 minor lines (now 1.33 to 1.42) a
 
 | Release | Released | What to do |
 | --- | --- | --- |
-| [1.42.0](./v1-42/v1-42-0.md) | 2026-12-13 | Nothing to do. Upgrade the server to see what to do about each live detection alert |
+| [1.42.0](./v1-42/v1-42-0.md) | 2026-12-12 | Nothing to do. Upgrade the server to see what to do about each live detection alert |
 | [1.41.0](./v1-41/v1-41-0.md) | 2026-12-11 | Back up: database schema 37. Upgrade the agents to watch the files and folders you choose |
 | [1.40.0](./v1-40/v1-40-0.md) | 2026-12-10 | Nothing to do. Pipelines that run `config scan` on a whole project also check its Terraform and CloudFormation, so may show new findings |
 | [1.39.0](./v1-39/v1-39-0.md) | 2026-12-09 | Back up: database schema 36. Quantum readiness scores show once the check runs again; pin the GitHub Action to `v1.39.0` for `fail-on-quantum` |
