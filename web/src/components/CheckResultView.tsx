@@ -1,7 +1,7 @@
 import { ChevronRight, FileDown, Info, ShieldCheck } from "lucide-react";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router";
-import { cbomDownloadUrl, type CheckFinding, type CheckId, type CheckResult, type CryptoInventory } from "../api";
+import { cbomDownloadUrl, type CheckFinding, type CheckId, type CheckResult, type CryptoInventory, type DockerHost } from "../api";
 import { checkStatusStyle } from "../lib/checks";
 import { normalizeSeverity, severityOrder } from "../lib/format";
 import { Card, CardHeader, EmptyState, ErrorMessage, SeverityBadge, Table, Td, Th, cx } from "./ui";
@@ -54,6 +54,8 @@ export function CheckResultView({ check, name, result, scanId }: { check: CheckI
       {check === "paths" && <AttackPaths findings={findings} />}
 
       {check === "quantum" && result.crypto && <CryptoTable crypto={result.crypto} scanId={scanId} />}
+
+      {check === "docker" && result.docker && <DockerHostCard docker={result.docker} />}
 
       {result.status !== "skipped" && result.status !== "failed" && !containerOpen && (
         <Card>
@@ -249,6 +251,55 @@ function CryptoTable({ crypto, scanId }: { crypto: CryptoInventory; scanId?: str
           ))}
         </tbody>
       </Table>
+    </Card>
+  );
+}
+
+/** The Docker host check's record: the engine, who can control it, and its settings. */
+function DockerHostCard({ docker }: { docker: DockerHost }) {
+  const controllers = docker.controllers ?? [];
+  const settings = docker.settings ?? [];
+  const rootless = docker.rootless ?? [];
+  const state = docker.running
+    ? `Docker ${docker.version ?? ""}`.trim() + `, ${docker.containers} running ${docker.containers === 1 ? "container" : "containers"}`
+    : rootless.length > 0
+      ? `Rootless Docker, run by ${rootless.join(", ")}`
+      : "Installed, not running";
+  return (
+    <Card>
+      <CardHeader title="Docker on this machine" description={state} />
+      {(docker.hosts ?? []).length > 0 && (
+        <p className="border-b border-slate-200 px-5 py-3 text-sm text-slate-600 dark:border-slate-800 dark:text-slate-300">
+          Listens on <span className="font-mono text-xs break-all">{(docker.hosts ?? []).join(", ")}</span>
+        </p>
+      )}
+      {(controllers.length > 0 || settings.length > 0) && (
+        <div className="grid gap-6 px-5 py-4 md:grid-cols-2">
+          <section>
+            <h4 className="text-sm font-semibold">Who can control it</h4>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Controlling Docker is as good as being root on this machine.</p>
+            <ul className="mt-3 space-y-2">
+              {controllers.map((controller) => (
+                <li key={`${controller.kind} ${controller.name} ${controller.how}`} className="text-sm">
+                  <span className="font-medium break-all">{controller.kind === "container" ? `Container ${controller.name}` : controller.name}</span>
+                  <span className="text-slate-500 dark:text-slate-400"> · {controller.how}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section>
+            <h4 className="text-sm font-semibold">Settings in force</h4>
+            <dl className="mt-3 space-y-2">
+              {settings.map((setting) => (
+                <div key={setting.name} className="flex justify-between gap-4 text-sm">
+                  <dt className="text-slate-600 dark:text-slate-300">{setting.name}</dt>
+                  <dd className={cx("text-right break-all", setting.good ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300")}>{setting.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        </div>
+      )}
     </Card>
   );
 }

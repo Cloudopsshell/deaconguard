@@ -26,9 +26,16 @@ import { dateTime, normalizeSeverity, severityOrder, severityStyle } from "../li
 import { CVSSScore, ExploitBadge, priorityRank } from "../lib/exploit";
 import { ReleaseSupport } from "../components/ReleaseSupport";
 
+const unfinished = (status?: string) => status === "queued" || status === "running";
+
 export function ScanReport() {
   const { scanId = "" } = useParams();
-  const { data, error, isPending } = useQuery({ queryKey: ["scan", scanId], queryFn: () => api.scan(scanId) });
+  const { data, error, isPending } = useQuery({
+    queryKey: ["scan", scanId],
+    queryFn: () => api.scan(scanId),
+    // A scan opened while it runs shows its report once it's there.
+    refetchInterval: (query) => (unfinished(query.state.data?.scan.status) ? 3000 : false),
+  });
 
   if (isPending) return <Loading />;
   if (error) return <ErrorMessage error={error} />;
@@ -54,7 +61,11 @@ export function ScanReport() {
       />
       {!report ? (
         <Card className="p-5">
-          <ErrorMessage error={scan.error || "This scan did not produce a report."} />
+          {unfinished(scan.status) ? (
+            <p className="text-sm text-slate-600 dark:text-slate-300">The scan is still running. Its report appears here when it's done.</p>
+          ) : (
+            <ErrorMessage error={scan.error || "This scan did not produce a report."} />
+          )}
         </Card>
       ) : (
         <>
