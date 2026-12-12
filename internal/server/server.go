@@ -183,6 +183,7 @@ func newServer(ui fs.FS, scan scanFunc, network bool, pin string) (*Server, erro
 	mux.HandleFunc("POST /api/live/allowlist", s.needs(store.RoleAdmin, s.createLiveAllow))
 	mux.HandleFunc("PUT /api/live/allowlist/{id}", s.needs(store.RoleAdmin, s.updateLiveAllow))
 	mux.HandleFunc("DELETE /api/live/allowlist/{id}", s.needs(store.RoleAdmin, s.deleteLiveAllow))
+	mux.HandleFunc("GET /api/live/alerts/{id}/steps", s.liveAlertSteps)
 	mux.HandleFunc("GET /api/live/watched", s.listLiveWatches)
 	mux.HandleFunc("POST /api/live/watched", s.needs(store.RoleAdmin, s.createLiveWatch))
 	mux.HandleFunc("PUT /api/live/watched/{id}", s.needs(store.RoleAdmin, s.updateLiveWatch))

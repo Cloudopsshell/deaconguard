@@ -174,7 +174,19 @@ func ClusterLiveAlerts(clusterID string, count int) ([]LiveAlert, error) {
 	return queryLiveAlerts("h.cluster_id = ?", clusterID, count)
 }
 
-func queryLiveAlerts(where, value string, count int) ([]LiveAlert, error) {
+// LiveAlertByID is one alert, or sql.ErrNoRows: alerts are kept for 30 days.
+func LiveAlertByID(id int64) (LiveAlert, error) {
+	alerts, err := queryLiveAlerts("a.id = ?", id, 1)
+	if err != nil {
+		return LiveAlert{}, err
+	}
+	if len(alerts) == 0 {
+		return LiveAlert{}, sql.ErrNoRows
+	}
+	return alerts[0], nil
+}
+
+func queryLiveAlerts(where string, value any, count int) ([]LiveAlert, error) {
 	db, err := database()
 	if err != nil {
 		return nil, err

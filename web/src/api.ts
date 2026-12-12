@@ -143,6 +143,17 @@ export interface LiveAlert {
   pod?: string;
 }
 
+/** One thing to do about an alert; an admin runs its command, DeaconGuard never does (1.42.0 and later). */
+export interface LiveStep {
+  title: string;
+  text?: string;
+  command?: string;
+  /** Where the command runs: the machine (a pod's node), or anywhere kubectl reaches the cluster. */
+  where?: "machine" | "cluster";
+  /** The command changes something, rather than only showing it. */
+  changes?: boolean;
+}
+
 /** What an allowlist rule matches; empty fields match anything. */
 export interface LiveAllowMatch {
   rule: string;
@@ -1727,6 +1738,7 @@ export const api = {
   addLiveAllow: (rule: LiveAllowInput) => request<LiveAllow>("POST", "/api/live/allowlist", rule),
   updateLiveAllow: (id: number, rule: LiveAllowInput) => request<LiveAllow>("PUT", `/api/live/allowlist/${id}`, rule),
   removeLiveAllow: (id: number) => request<void>("DELETE", `/api/live/allowlist/${id}`),
+  liveSteps: (alertId: number) => request<{ host: string; steps: LiveStep[] }>("GET", `/api/live/alerts/${alertId}/steps`),
   liveWatched: () => request<LiveWatch[]>("GET", "/api/live/watched"),
   addLiveWatch: (watch: LiveWatchInput) => request<LiveWatch>("POST", "/api/live/watched", watch),
   updateLiveWatch: (id: number, watch: LiveWatchInput) => request<LiveWatch>("PUT", `/api/live/watched/${id}`, watch),

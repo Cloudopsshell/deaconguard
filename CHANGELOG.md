@@ -8,6 +8,16 @@ upgrade notes.
 
 ## [Unreleased]
 
+## [1.42.0] - 2026-12-13
+
+### Added
+
+- **What to do about a live detection alert.** Each alert on the Runtime tab has **What to do**: numbered steps with commands to copy, worked out for that alert: check that the process is still the same one, stop it, look at its file and move it away as evidence, block the address it talks to, pause its container, or cut its pod's network while it keeps running. For a changed file, they show the file, what it now allows and who was logged in. DeaconGuard never runs them: the agent still only reads, and nothing in the dashboard can stop a program. Attackers choose file names, so names are quoted, and one that could mislead gets no command. Works for alerts from older agents and those already stored. API: `GET /api/live/alerts/{id}/steps`.
+
+### Security
+
+- Updated libraries: `golang.org/x/net` 0.64.0, `golang.org/x/sys` 0.51.0 and `golang.org/x/crypto` 0.60.0.
+
 ## [1.41.0] - 2026-12-11
 
 ### Added

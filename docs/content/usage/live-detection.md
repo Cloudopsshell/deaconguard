@@ -165,6 +165,27 @@ The same alert, by the same program for the same file in the same container, is 
   />
 </div>
 
+### What to do about an alert
+
+**What to do**, under an alert on the Runtime tab (1.42.0 and later), opens the steps for that alert, each with its command to copy: check that the process is still the one in the alert, stop it, look at its file and move it away as evidence, block the address it talks to, pause the container, or cut the pod's network while it keeps running for a closer look. For a changed file, the steps show the file, what it now allows and who was logged in.
+
+<div className="screenshot">
+  <ThemedImage
+    alt="The What to do about this alert dialog: numbered steps to check that a program is still running, stop it, look at its file and move it away, each with a command to copy."
+    sources={{ light: '/img/screens/live-steps-light.png', dark: '/img/screens/live-steps-dark.png' }}
+  />
+</div>
+
+**DeaconGuard never runs these commands.** The agent only reads, and there is no button that stops a program from the dashboard, so someone who steals a dashboard login can't use DeaconGuard to stop yours. You copy a command, read it, and run it yourself:
+
+- The steps say where each command runs: on the machine in the alert (for a pod, its node), or wherever you use `kubectl`. Commands that change something say **Makes a change**, and the text says how to undo them where that's possible.
+- Run the check first. A process that ended gives its number back to Linux, which may have given it to another program since.
+- Attackers choose file names. A name is always quoted, so it can't run anything in your shell; for a name with hidden characters, or one that may be cut short, the step says what to look for and gives no command.
+- On Alpine Linux, `ps` needs the `procps` package for these options.
+- Cutting a pod's network uses a Kubernetes network policy, so it needs a network plugin that applies them. A policy of yours that allows the pod some traffic still allows it, and connections already open may stay open.
+
+The server works the steps out from the alert, so alerts from older agents, and those already stored, have them too. Everyone who can see the alert can see its steps. A [notification](./notifications.md) about an alert links to the Runtime tab, where they are.
+
 ### Which container
 
 From 1.33.0, with agents 1.33.0 and later, an alert from a process in a container names the container: its name and image, and in Kubernetes its namespace and pod, such as **In pod shop/api-7d9f · api**, with `ghcr.io/acme/api:2.1` under it. The Runtime tab's **Show** menu lists every container its alerts came from, and **Outside containers** for the machine's own processes.
