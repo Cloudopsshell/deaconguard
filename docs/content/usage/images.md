@@ -3,6 +3,8 @@ title: Images in registries
 description: Check container images in Docker Hub, GHCR, Quay, Harbor and other registries before they run, from the dashboard or the command line, without running them.
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 DeaconGuard checks container images **where they are stored**, before anything runs them: their OS packages against their distribution's advisories, their [application libraries](./libraries-and-sbom.md) against OSV, and their release support, as for [running containers](./containers.md). It needs DeaconGuard 1.3.0 or later.
 
 Check images from the dashboard's **Images** page, where the server keeps each image's results and history, or from the command line, in a pipeline for example:
@@ -202,11 +204,47 @@ deaconguard image scan registry.example.com/team/app:2.1
 
 DeaconGuard sends it only to the image's registry, or to the login service that registry names, and asks only to pull.
 
+## Who signed the image
+
+A signature shows that an image is the one its publisher made, not one someone else put in its place. From 1.43.0, each check of an image in a registry also reads its signatures and checks them. The Images page says for each image whether it is signed, and an image's page says by whom:
+
+<div className="screenshot">
+  <ThemedImage
+    alt="An image's page with its signature: signed, by the address of the GitHub Actions workflow that released it, with who it signed in with and when."
+    sources={{ light: '/img/screens/image-signature-light.png', dark: '/img/screens/image-signature-dark.png' }}
+  />
+</div>
+
+| Shown | Meaning |
+| --- | --- |
+| Signed | The signature is right for this image, and by whom is known |
+| Signed, not verified | There is a signature, but DeaconGuard can't check who made it: the publisher used their own key, or a company's own signing service, or a format DeaconGuard doesn't check |
+| Wrong signature | There is a signature, and it isn't right for this image: it was changed, or copied from another one |
+| Not signed | The registry has no signature beside the image |
+| Signature unknown | The registry didn't let DeaconGuard read the image's signatures |
+
+**Look at who signed, not only that someone did.** Anyone can sign an image, with their own name. The signer is what their certificate says: the address of the workflow that built the image, such as `https://github.com/cilium/cilium/.github/workflows/build-images-releases.yaml@refs/tags/v1.18.0`, or an email address. Find the publisher's in their documentation.
+
+**Not signed isn't a fault by itself.** Many well-known images have no signature, Docker's official ones such as `nginx` and `alpine` among them. A few publishers keep their signatures in another repository, where DeaconGuard doesn't look; Kyverno is one.
+
+In a pipeline, [require a signature](./ci-cd.md#require-a-signature) before an image is used.
+
+What is checked:
+
+- Signatures made with [Sigstore](https://www.sigstore.dev)'s tools, such as `cosign sign`, beside the image (a `.sig` tag) or attached to it, and signed statements of how the image was built (SLSA provenance). Notation's signatures are shown as signed, not verified.
+- That the signature is of this image; that its certificate is from Sigstore's public authority, was valid when the signature was made, and was logged; and that the public log has the signature.
+- For an image signed with a key, the signature against the public key you give on the command line.
+
+DeaconGuard asks only the image's registry, for a few small files. The public Sigstore service's keys are part of DeaconGuard, so nothing is sent to it. If Sigstore starts a new log or authority, signatures that use it show as signed, not verified, until you upgrade DeaconGuard.
+
+Images scanned before 1.43.0 show nothing about signatures until their next scan. Images read from a file or folder have no signature to check: those stay in the registry.
+
 ## The result
 
 ```text
 Image: nginx:1.27
 Digest: sha256:… (linux/amd64)
+Signature: none. No signature beside this image in the registry. A few publishers keep theirs in another repository.
 OS: Debian 12 (bookworm), 149 packages
 Release support: Regular support ended 10 June 2026; security fixes need Debian LTS, until 30 June 2028
 Libraries: 0
@@ -216,7 +254,7 @@ Secrets: none found
 Post-quantum: OpenSSL 3.0.17 has no ML-KEM (3.5 adds it)
 ```
 
-It lists each vulnerability with a fix or known to be exploited, most urgent first, then (1.37.0 and later) any [secrets left in the image's files](./secrets.md), masked, a count of its libraries' [licences](./libraries-and-sbom.md#licences), and (1.38.0 and later) whether its OpenSSL and OpenSSH can do a [post-quantum key exchange](./quantum.md); from 1.39.0, `--fail-on-quantum` exits with status 4 when they can't. `--format json` prints it all as JSON.
+It lists each vulnerability with a fix or known to be exploited, most urgent first, then (1.37.0 and later) any [secrets left in the image's files](./secrets.md), masked, a count of its libraries' [licences](./libraries-and-sbom.md#licences), and (1.38.0 and later) whether its OpenSSL and OpenSSH can do a [post-quantum key exchange](./quantum.md); from 1.39.0, `--fail-on-quantum` exits with status 4 when they can't. From 1.43.0 it also says [who signed the image](#who-signed-the-image). `--format json` prints it all as JSON.
 
 **In a pipeline:** `--fail-on high` (or `critical`, `medium`, `low`) exits with status **4** when the image has a vulnerability at or above that severity, so a build can stop before the image is pushed or deployed. The same command checks `docker save` archives, OCI layouts and folders, and writes SARIF, JUnit and SBOM reports: see [Images in CI/CD pipelines](./ci-cd.md).
 

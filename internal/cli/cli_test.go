@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"deaconguard/internal/signatures"
 	"deaconguard/internal/store"
 )
 
@@ -114,6 +115,46 @@ func TestImageScanOfAFolder(t *testing.T) {
 	}
 	if out, code := run("dir:"+dir, "--format", "xml"); code == 0 || !strings.Contains(out, "--format is one of") {
 		t.Fatalf("an unknown format: %d %s", code, out)
+	}
+}
+
+func TestImageSignatureOptions(t *testing.T) {
+	t.Setenv("DEACONGUARD_HOME", t.TempDir())
+	dir := t.TempDir()
+	private := filepath.Join(dir, "not-a-key.pem")
+	os.WriteFile(private, []byte("hello"), 0o600)
+	for want, arguments := range map[string][]string{
+		"need an image in a registry": {"dir:" + dir, "--fail-on-unsigned"},
+		"who must have signed":        {"nginx", "--signed-by", "*"},
+		"not a public key":            {"nginx", "--signature-key", private},
+		"no such file":                {"nginx", "--signature-key=" + filepath.Join(dir, "none")},
+	} {
+		var out, diagnostics strings.Builder
+		code := Run(append([]string{"image", "scan"}, arguments...), strings.NewReader(""), &out, &diagnostics)
+		if code == 0 || code == 4 || !strings.Contains(diagnostics.String(), want) {
+			t.Errorf("%v: %d %s", arguments, code, diagnostics.String())
+		}
+	}
+	verified := &signatures.Result{State: signatures.Verified, Signatures: []signatures.Signature{{State: signatures.Verified, Signer: "https://github.com/acme/shop/build"}}}
+	for _, test := range []struct {
+		result   *signatures.Result
+		unsigned bool
+		by       []string
+		fails    bool
+	}{
+		{verified, true, nil, false},
+		{verified, true, []string{"https://github.com/acme/*"}, false},
+		{verified, false, []string{"someone@example.com", "https://github.com/acme/*"}, false},
+		{verified, false, []string{"https://github.com/other/*"}, true},
+		{&signatures.Result{State: signatures.Unsigned}, false, nil, false},
+		{&signatures.Result{State: signatures.Unsigned}, true, nil, true},
+		{&signatures.Result{State: signatures.Unchecked}, true, nil, true},
+		{&signatures.Result{State: signatures.Unknown}, true, nil, true},
+		{&signatures.Result{State: signatures.Invalid}, false, []string{"https://github.com/acme/*"}, true},
+	} {
+		if got := signatureFailure(test.result, test.unsigned, test.by); (got != "") != test.fails {
+			t.Errorf("%+v: %q", test, got)
+		}
 	}
 }
 

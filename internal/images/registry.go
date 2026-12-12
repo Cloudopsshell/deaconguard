@@ -104,6 +104,9 @@ func (m manifest) choose(platform, name string) (Descriptor, error) {
 // or refused the one it has.
 var ErrUnauthorized = errors.New("the registry refused access: add a login for it, or check the one saved")
 
+// errNotFound means the registry has no such manifest or blob.
+var errNotFound = errors.New("not found in the registry (or it's private and needs a login)")
+
 // Resolved is an image's manifest for one platform.
 type Resolved struct {
 	Reference Reference
@@ -353,7 +356,7 @@ func (c *Client) send(ctx context.Context, method, address, registry, what, scop
 		case response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden:
 			return nil, fmt.Errorf("%s: %w", what, ErrUnauthorized)
 		case response.StatusCode == http.StatusNotFound:
-			return nil, fmt.Errorf("%s: not found in the registry (or it's private and needs a login)", what)
+			return nil, fmt.Errorf("%s: %w", what, errNotFound)
 		case response.StatusCode == http.StatusTooManyRequests:
 			return nil, fmt.Errorf("%s: the registry is rate-limiting requests; try again later, or add a login for it", what)
 		default:

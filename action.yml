@@ -21,6 +21,15 @@ inputs:
   fail-on-license:
     description: "image: fail the step on a library licence of this kind or stricter: weak-copyleft, strong-copyleft, network-copyleft or not-open-source (DeaconGuard 1.37.0 or later). Empty only reports."
     default: ""
+  fail-on-unsigned:
+    description: "image: fail the step when an image in a registry has no signature that checks out (DeaconGuard 1.43.0 or later)."
+    default: "false"
+  signed-by:
+    description: "image: fail the step unless this signer signed the image; * stands for any text, such as https://github.com/acme/shop/* (DeaconGuard 1.43.0 or later)."
+    default: ""
+  signature-key:
+    description: "image: the publisher's public key file, for an image signed with a key (DeaconGuard 1.43.0 or later)."
+    default: ""
   ignore-unfixed:
     description: "image: count and report only vulnerabilities an update fixes, or known to be exploited."
     default: "false"
@@ -63,7 +72,7 @@ inputs:
 
 outputs:
   status:
-    description: "0: nothing at or above fail-on; 4: findings at or above it, or a fail-on-quantum or fail-on-license check failed."
+    description: "0: nothing at or above fail-on; 4: findings at or above it, or a fail-on-quantum, fail-on-license, fail-on-unsigned or signed-by check failed."
     value: ${{ steps.scan.outputs.status }}
   summary:
     description: "true when what was found was written to the run's Summary page."
@@ -114,6 +123,9 @@ runs:
         FAIL_ON: ${{ inputs.fail-on }}
         FAIL_ON_QUANTUM: ${{ inputs.fail-on-quantum }}
         FAIL_ON_LICENSE: ${{ inputs.fail-on-license }}
+        FAIL_ON_UNSIGNED: ${{ inputs.fail-on-unsigned }}
+        SIGNED_BY: ${{ inputs.signed-by }}
+        SIGNATURE_KEY: ${{ inputs.signature-key }}
         IGNORE_UNFIXED: ${{ inputs.ignore-unfixed }}
         PLATFORM: ${{ inputs.platform }}
         SKIP: ${{ inputs.skip }}
@@ -133,6 +145,9 @@ runs:
           [ -n "$PLATFORM" ] && args+=(--platform "$PLATFORM")
           [ "$FAIL_ON_QUANTUM" = "true" ] && args+=(--fail-on-quantum)
           [ -n "$FAIL_ON_LICENSE" ] && args+=(--fail-on-license "$FAIL_ON_LICENSE")
+          [ "$FAIL_ON_UNSIGNED" = "true" ] && args+=(--fail-on-unsigned)
+          [ -n "$SIGNED_BY" ] && args+=(--signed-by "$SIGNED_BY")
+          [ -n "$SIGNATURE_KEY" ] && args+=(--signature-key "$SIGNATURE_KEY")
           ;;
         config|secrets)
           read -r -a targets <<< "$TARGET"
@@ -152,8 +167,8 @@ runs:
         if [ "$SUMMARY" = "true" ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [[ "$usage" == *--summary* ]]; then
           args+=(--summary "$GITHUB_STEP_SUMMARY")
         fi
-        if [ "$SCAN" != "image" ] && { [ "$FAIL_ON_QUANTUM" = "true" ] || [ -n "$FAIL_ON_LICENSE" ]; }; then
-          echo "::warning::fail-on-quantum and fail-on-license apply to scan: image only"
+        if [ "$SCAN" != "image" ] && { [ "$FAIL_ON_QUANTUM" = "true" ] || [ -n "$FAIL_ON_LICENSE" ] || [ "$FAIL_ON_UNSIGNED" = "true" ] || [ -n "$SIGNED_BY" ]; }; then
+          echo "::warning::fail-on-quantum, fail-on-license, fail-on-unsigned and signed-by apply to scan: image only"
         fi
         status=0
         deaconguard "${args[@]}" || status=$?
@@ -196,9 +211,9 @@ runs:
       run: |
         if [ "$STATUS" = "4" ]; then
           if [ -n "$FAIL_ON" ]; then
-            echo "::error::DeaconGuard found problems at or above $FAIL_ON, or a fail-on-quantum or fail-on-license check failed"
+            echo "::error::DeaconGuard found problems at or above $FAIL_ON, or a fail-on-quantum, fail-on-license, fail-on-unsigned or signed-by check failed"
           else
-            echo "::error::DeaconGuard's fail-on-quantum or fail-on-license check failed"
+            echo "::error::DeaconGuard's fail-on-quantum, fail-on-license, fail-on-unsigned or signed-by check failed"
           fi
           exit 4
         fi

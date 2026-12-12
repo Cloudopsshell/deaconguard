@@ -20,14 +20,17 @@ import (
 	"deaconguard/internal/licenses"
 	"deaconguard/internal/sbom"
 	"deaconguard/internal/scan"
+	"deaconguard/internal/signatures"
 )
 
 // errFindings makes a scan exit with status 4: it found what --fail-on,
-// --fail-on-license or --fail-on-quantum asked to fail on.
-var errFindings = errors.New("found what --fail-on, --fail-on-license or --fail-on-quantum asked to fail on")
+// --fail-on-license, --fail-on-quantum, --fail-on-unsigned or --signed-by
+// asked to fail on.
+var errFindings = errors.New("found what a --fail-on option, or --signed-by, asked to fail on")
 
 const imageUsage = "usage: deaconguard image scan IMAGE|PATH [--platform linux/amd64] [--fail-on critical|high|medium|low] [--ignore-unfixed] [--skip-secrets] " +
 	"[--fail-on-license weak-copyleft|strong-copyleft|network-copyleft|not-open-source] [--fail-on-quantum] " +
+	"[--fail-on-unsigned] [--signed-by PATTERN] [--signature-key FILE] " +
 	"[--format table|json|sarif|junit|cyclonedx|spdx] [--output FILE] [--summary FILE]"
 
 // Output formats of `image scan`.
@@ -47,6 +50,8 @@ func runImage(arguments []string, input io.Reader, output, diagnostics io.Writer
 	}
 	reference, failOn, format, outputFile, summaryFile, ignoreUnfixed, skipSecrets := "", "", "table", "", "", false, false
 	failOnLicense, failOnQuantum := "", false
+	failOnUnsigned, checker := false, signatures.Checker{}
+	var signedBy []string
 	rest := arguments[1:]
 	for index := 0; index < len(rest); index++ {
 		argument := rest[index]
@@ -69,6 +74,31 @@ func runImage(arguments []string, input io.Reader, output, diagnostics io.Writer
 			skipSecrets = true
 		case argument == "--fail-on-quantum":
 			failOnQuantum = true
+		case argument == "--fail-on-unsigned":
+			failOnUnsigned = true
+		case strings.HasPrefix(argument, "--signed-by"):
+			v, err := value()
+			if err != nil {
+				return err
+			}
+			if strings.Trim(v, "* ") == "" {
+				return errors.New("--signed-by is who must have signed the image, such as 'https://github.com/acme/shop/*'")
+			}
+			signedBy = append(signedBy, v)
+		case strings.HasPrefix(argument, "--signature-key"):
+			v, err := value()
+			if err != nil {
+				return err
+			}
+			data, err := os.ReadFile(v)
+			if err != nil {
+				return fmt.Errorf("--signature-key: %w", err)
+			}
+			key, err := signatures.ParseKey(data)
+			if err != nil {
+				return fmt.Errorf("--signature-key %s: %w", v, err)
+			}
+			checker.Keys = append(checker.Keys, key)
 		case strings.HasPrefix(argument, "--fail-on-license"):
 			v, err := value()
 			if err != nil {
@@ -123,12 +153,16 @@ func runImage(arguments []string, input io.Reader, output, diagnostics io.Writer
 	if reference == "" {
 		return errors.New(imageUsage)
 	}
+	if images.IsLocal(reference) && (failOnUnsigned || len(signedBy) > 0 || len(checker.Keys) > 0) {
+		return errors.New("--fail-on-unsigned, --signed-by and --signature-key need an image in a registry, where signatures are kept")
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
 	// Progress goes to stderr, so it never mixes with a report on stdout.
 	progress := func(line string) { fmt.Fprintln(diagnostics, line) }
 	var inventory containers.Inventory
 	var resolved images.Resolved
+	var signature *signatures.Result
 	var err error
 	if images.IsLocal(reference) {
 		inventory, resolved, err = images.ReadLocal(ctx, reference, platform, progress)
@@ -143,6 +177,11 @@ func runImage(arguments []string, input io.Reader, output, diagnostics io.Writer
 		}
 		client := images.NewClient(credentials)
 		inventory, resolved, err = images.Read(ctx, client, ref, platform, progress)
+		if err == nil {
+			progress("Checking who signed the image")
+			found := client.Signatures(ctx, resolved, checker)
+			signature = &found
+		}
 	}
 	if err != nil {
 		return err
@@ -150,6 +189,7 @@ func runImage(arguments []string, input io.Reader, output, diagnostics io.Writer
 	progress("Checking the image's packages and libraries")
 	check := scan.CheckImage(inventory)
 	result := check.Result
+	result.Signature = signature
 	if skipSecrets {
 		result.Secrets = nil
 	}
@@ -174,7 +214,7 @@ func runImage(arguments []string, input io.Reader, output, diagnostics io.Writer
 		encoder.SetIndent("", "  ")
 		encoder.SetEscapeHTML(false)
 		err = encoder.Encode(map[string]any{"image": result.Image, "digest": resolved.Digest, "platform": platform, "result": result,
-			"vulnerabilities": vulnerabilityList(listed), "secrets": secretList(result.Secrets), "licenses": licensed, "post_quantum": crypto})
+			"vulnerabilities": vulnerabilityList(listed), "secrets": secretList(result.Secrets), "licenses": licensed, "post_quantum": crypto, "signature": signature})
 		report = []byte(out.String())
 	case "sarif":
 		report, err = ciout.SARIF(append(ciout.ImageItems(result.Image, listed), ciout.SecretItems(result.Image, result.Secrets)...))
@@ -224,6 +264,11 @@ func runImage(arguments []string, input io.Reader, output, diagnostics io.Writer
 		fmt.Fprintln(diagnostics, "Failed --fail-on-quantum: "+strings.TrimPrefix(crypto.line(), "Post-quantum: "))
 	}
 	failed = failed || quantumFailed
+	signatureFailed := signatureFailure(signature, failOnUnsigned, signedBy)
+	if signatureFailed != "" {
+		fmt.Fprintln(diagnostics, "Failed "+signatureFailed)
+		failed = true
+	}
 	if summaryFile != "" {
 		facts := []string{}
 		if result.OS != "" {
@@ -254,6 +299,13 @@ func runImage(arguments []string, input io.Reader, output, diagnostics io.Writer
 			}
 			facts = append(facts, fact)
 		}
+		if signature != nil {
+			fact := "Signature: " + strings.Join(signature.Lines(), "; ")
+			if signatureFailed != "" {
+				fact += " — failed " + signatureFailed
+			}
+			facts = append(facts, fact)
+		}
 		if crypto != nil {
 			fact := crypto.line()
 			if quantumFailed {
@@ -279,6 +331,22 @@ func runImage(arguments []string, input io.Reader, output, diagnostics io.Writer
 		return errFindings
 	}
 	return nil
+}
+
+// signatureFailure says what of --fail-on-unsigned and --signed-by an
+// image's signature fails, or "". Only a verified signature passes: anyone
+// who can push an image can put one beside it that proves nothing.
+func signatureFailure(signature *signatures.Result, failOnUnsigned bool, signedBy []string) string {
+	if signature == nil {
+		return ""
+	}
+	if len(signedBy) > 0 && !slices.ContainsFunc(signedBy, signature.SignedBy) {
+		return "--signed-by: no verified signature by " + strings.Join(signedBy, " or ")
+	}
+	if failOnUnsigned && signature.State != signatures.Verified {
+		return "--fail-on-unsigned: no verified signature"
+	}
+	return ""
 }
 
 // environmentCredentials is the registry login from the environment: a CI
@@ -344,6 +412,11 @@ func showImage(result checks.ContainerResult, resolved images.Resolved, platform
 	fmt.Fprintf(output, "Image: %s\n", result.Image)
 	if resolved.Digest != "" {
 		fmt.Fprintf(output, "Digest: %s (%s)\n", resolved.Digest, platform)
+	}
+	if result.Signature != nil {
+		for _, line := range result.Signature.Lines() {
+			fmt.Fprintf(output, "Signature: %s\n", line)
+		}
 	}
 	if result.OS != "" {
 		fmt.Fprintf(output, "OS: %s, %d packages\n", result.OS, result.Packages)

@@ -17,6 +17,7 @@ import (
 	"deaconguard/internal/images"
 	"deaconguard/internal/notify"
 	"deaconguard/internal/scan"
+	"deaconguard/internal/signatures"
 	"deaconguard/internal/store"
 )
 
@@ -38,6 +39,10 @@ func readImage(ctx context.Context, client *images.Client, ref images.Reference,
 	return images.Read(ctx, client, ref, platform, nil)
 }
 
+func checkSignatures(ctx context.Context, client *images.Client, image images.Resolved) signatures.Result {
+	return client.Signatures(ctx, image, signatures.Checker{})
+}
+
 // tagDigestFunc asks a registry what a tag points to; tests replace it.
 type tagDigestFunc func(ctx context.Context, client *images.Client, ref images.Reference) (string, error)
 
@@ -51,6 +56,8 @@ func tagDigest(ctx context.Context, client *images.Client, ref images.Reference)
 type imageScanner struct {
 	read      readImageFunc
 	tagDigest tagDigestFunc
+	// signatures reads and checks who signed an image; tests replace it.
+	signatures func(ctx context.Context, client *images.Client, image images.Resolved) signatures.Result
 	// checkLogin logs in to a registry with a saved login; tests replace it,
 	// and listRepositories and listTags.
 	checkLogin       func(ctx context.Context, client *images.Client, registry string) error
@@ -91,7 +98,7 @@ type ecrToken struct {
 }
 
 func newImageScanner() *imageScanner {
-	return &imageScanner{read: readImage, tagDigest: tagDigest, wake: make(chan struct{}, 1),
+	return &imageScanner{read: readImage, tagDigest: tagDigest, signatures: checkSignatures, wake: make(chan struct{}, 1),
 		checkLogin: func(ctx context.Context, client *images.Client, registry string) error {
 			return client.CheckLogin(ctx, registry)
 		},
@@ -311,6 +318,8 @@ func (s *Server) runImageScan(ctx context.Context, record store.ImageScan) {
 		return
 	}
 	result := scan.EvaluateImage(inventory)
+	signature := s.images.signatures(ctx, client, resolved)
+	result.Signature = &signature
 	encoded, err := json.Marshal(result)
 	if err != nil {
 		fail(err.Error())
@@ -321,7 +330,7 @@ func (s *Server) runImageScan(ctx context.Context, record store.ImageScan) {
 		Critical: result.Severity["CRITICAL"], High: result.Severity["HIGH"], Medium: result.Severity["MEDIUM"],
 		Low: result.Severity["LOW"], Unknown: result.Severity["UNKNOWN"],
 	}
-	record.Exploited, record.Fixable = result.Exploited, result.Fixable
+	record.Exploited, record.Fixable, record.Signature = result.Exploited, result.Fixable, signature.State
 	if err := store.FinishImageScan(record, resolved.TagDigest); err != nil {
 		serverLog("", store.LogError, "Could not save the scan of image %s: %v", image.Reference, err)
 		return

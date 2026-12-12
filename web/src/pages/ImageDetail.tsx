@@ -5,6 +5,7 @@ import { ArrowLeft, Eye, EyeOff, Flame, KeyRound, Play, Trash2 } from "lucide-re
 import { api, type CheckFinding, type ImageScan } from "../api";
 import { ContainerFindings } from "../components/ContainersTable";
 import { ReleaseBadge } from "../components/ReleaseSupport";
+import { SignatureDetail } from "../components/Signature";
 import { Button, Card, CardHeader, ErrorMessage, Loading, PageHeader, SeverityBadge, SeverityCountsInline, StatusBadge, Table, Td, Th, cx } from "../components/ui";
 import { dateTime, normalizeSeverity, timeAgo } from "../lib/format";
 import { useRefreshAll } from "../lib/hooks";
@@ -170,7 +171,7 @@ function ScanResult({ scan, isLatest }: { scan: ImageScan; isLatest: boolean }) 
           </span>
         }
       />
-      <div className="space-y-4 px-5 pb-5">
+      <div className="space-y-4 px-5 pt-4 pb-5">
         <div className="grid gap-4 sm:grid-cols-4">
           <div>
             <div className="text-xs text-slate-500 dark:text-slate-400">Operating system</div>
@@ -197,6 +198,7 @@ function ScanResult({ scan, isLatest }: { scan: ImageScan; isLatest: boolean }) 
             <div className="text-sm font-medium">{scan.fixable}</div>
           </div>
         </div>
+        <SignatureDetail signature={result.signature} />
         <ContainerFindings container={result} emptyText="Nothing in this image has a fix or is known to be exploited." />
         <ImageSecrets secrets={result.secrets} />
       </div>

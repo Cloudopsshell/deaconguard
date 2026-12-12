@@ -23,6 +23,7 @@ import {
   usePage,
 } from "../components/ui";
 import { timeAgo } from "../lib/format";
+import { SignatureBadge } from "../components/Signature";
 import { useRefreshAll } from "../lib/hooks";
 import { useCan } from "../lib/role";
 import { BrowseRegistryDialog, WatchedRepositories } from "./Repositories";
@@ -339,6 +340,7 @@ function ImageCounts({ image }: { image: RegistryImage }) {
         </span>
       )}
       <div className="text-xs text-slate-500 dark:text-slate-400">{latest.fixable} fixed by a newer image</div>
+      <SignatureBadge state={latest.signature} />
     </div>
   );
 }

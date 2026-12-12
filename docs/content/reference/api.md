@@ -77,12 +77,12 @@ Errors come back as `{"error": "…"}` with the HTTP status: 401 for a token tha
 | `GET /api/scans/{id}/cbom` | Viewer | The scan's [cryptography bill of materials](../usage/quantum.md#cryptography-bill-of-materials-cbom), as CycloneDX 1.6 JSON; 404 for a scan without the Quantum readiness check (1.39.0 and later) |
 | `GET /api/vulnerabilities` | Viewer | Every CVE on every host, most urgent first, with KEV, EPSS, CVSS and fix deadlines |
 | `GET /api/vulnerabilities/{cve}` | Viewer | The hosts and packages one CVE affects |
-| `GET /api/images` | Viewer | The [registry images](../usage/images.md) DeaconGuard checks, each with its latest scan |
+| `GET /api/images` | Viewer | The [registry images](../usage/images.md) DeaconGuard checks, each with its latest scan, whose `signature` is `verified`, `unchecked`, `invalid`, `unsigned` or `unknown` (1.43.0 and later) |
 | `POST /api/images` | Operator | Add an image and start its first scan: `{"reference": "ghcr.io/acme/shop:4.2", "platform": "linux/amd64", "watch": true}`; watching is on unless `watch` is `false` |
 | `POST /api/images/{id}/scans` | Operator | Scan an image again, for example from CI after a push; 409 while a scan of it is queued or running |
 | `PATCH /api/images/{id}` | Operator | Watch an image for new builds, or stop: `{"watch": false}` |
 | `GET /api/images/{id}` | Viewer | One image with its last 20 scans, without their results |
-| `GET /api/image-scans/{id}` | Viewer | One image scan with its full result; poll until `status` is `succeeded` or `failed` |
+| `GET /api/image-scans/{id}` | Viewer | One image scan with its full result, with who signed the image in `result.signature` (1.43.0 and later); poll until `status` is `succeeded` or `failed` |
 | `POST /api/registry-logins` | Admin | Save a registry login: `{"registry": "ghcr.io", "username": "robot", "secret": "…"}`, or for Amazon ECR `"kind": "ecr"` with an access key ID as `username`; the secret is never returned |
 | `POST /api/registry-logins/{id}/check` | Admin | Log in to the registry with a saved login: `status` is `ok`, `failed` (with `message`) or `unchecked` |
 | `GET /api/registry-logins/{id}/repositories` | Operator | The repositories the login can see; `listed` is `false` when the registry won't list them |
