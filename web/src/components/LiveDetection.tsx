@@ -3,6 +3,7 @@ import { Activity, ShieldCheck } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { AllowDialog, alertWhere, type AllowScope } from "./LiveAllowlist";
+import { StepsDialog } from "./LiveSteps";
 import {
   api,
   type HostSummary,
@@ -551,6 +552,7 @@ function AlertsTable({
 }) {
   const canAllow = useCan("admin");
   const [allowing, setAllowing] = useState<LiveAlert | null>(null);
+  const [showing, setShowing] = useState<LiveAlert | null>(null);
   const [filter, setFilter] = useState<ContainerFilter>("");
   // The containers alerts came from, by where they ran.
   const places = useMemo(() => {
@@ -593,6 +595,7 @@ function AlertsTable({
           )
         }
       />
+      {showing && <StepsDialog alert={showing} onClose={() => setShowing(null)} />}
       {allowing && <AllowDialog alert={allowing} scopes={scopesFor(allowing)} onClose={() => setAllowing(null)} />}
       {alerts.length === 0 && all.length > 0 ? (
         <p className="px-5 pb-5 text-sm text-slate-500 dark:text-slate-400">No alerts from there.</p>
@@ -641,14 +644,17 @@ function AlertsTable({
                       ? ` Repeated ${alert.repeats} more times before this.`
                       : ""}
                   </p>
-                  {canAllow && !alert.test && (
-                    <button
-                      type="button"
-                      className="mt-1 text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-300"
-                      onClick={() => setAllowing(alert)}
-                    >
-                      Don't alert on this again
-                    </button>
+                  {!alert.test && (
+                    <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs font-medium text-indigo-600 dark:text-indigo-300">
+                      <button type="button" className="hover:underline" onClick={() => setShowing(alert)}>
+                        What to do
+                      </button>
+                      {canAllow && (
+                        <button type="button" className="hover:underline" onClick={() => setAllowing(alert)}>
+                          Don't alert on this again
+                        </button>
+                      )}
+                    </div>
                   )}
                 </Td>
                 {cluster && (

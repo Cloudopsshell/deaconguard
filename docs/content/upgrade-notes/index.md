@@ -7,10 +7,11 @@ One page per release, newest first: what's new, what to do before you upgrade, a
 
 **Upgrading across several releases?** Read the page of every release between yours and the new one: from 1.20.0 to 1.21.0, the pages for 1.20.1, 1.20.2, 1.20.3 and 1.21.0. You can upgrade straight to the newest release; you don't need to install each one in turn.
 
-Releases with nothing to do say so. The last 10 minor lines (now 1.32 to 1.41) are here; the [changelog](https://github.com/Cloudopsshell/deaconguard/blob/main/CHANGELOG.md) has every release, and its notes for older ones.
+Releases with nothing to do say so. The last 10 minor lines (now 1.33 to 1.42) are here; the [changelog](https://github.com/Cloudopsshell/deaconguard/blob/main/CHANGELOG.md) has every release, and its notes for older ones.
 
 | Release | Released | What to do |
 | --- | --- | --- |
+| [1.42.0](./v1-42/v1-42-0.md) | 2026-12-13 | Nothing to do. Upgrade the server to see what to do about each live detection alert |
 | [1.41.0](./v1-41/v1-41-0.md) | 2026-12-11 | Back up: database schema 37. Upgrade the agents to watch the files and folders you choose |
 | [1.40.0](./v1-40/v1-40-0.md) | 2026-12-10 | Nothing to do. Pipelines that run `config scan` on a whole project also check its Terraform and CloudFormation, so may show new findings |
 | [1.39.0](./v1-39/v1-39-0.md) | 2026-12-09 | Back up: database schema 36. Quantum readiness scores show once the check runs again; pin the GitHub Action to `v1.39.0` for `fail-on-quantum` |
@@ -23,4 +24,3 @@ Releases with nothing to do say so. The last 10 minor lines (now 1.32 to 1.41) a
 | [1.34.0](./v1-34/v1-34-0.md) | 2026-11-16 | Nothing to do. The server now asks get.deaconguard.io once a day for the newest release's number; turn that off in Settings if you don't want it |
 | [1.33.1](./v1-33/v1-33-1.md) | 2026-11-15 | Nothing to do. New contact addresses and updated libraries |
 | [1.33.0](./v1-33/v1-33-0.md) | 2026-11-08 | Back up: database schema 35. Upgrade the agents for container names and allowlist rules skipped before the rate limit |
-| [1.32.0](./v1-32/v1-32-0.md) | 2026-11-06 | Nothing to do. Upgrade the agents for live detection's privilege, kernel module and ptrace rules |
