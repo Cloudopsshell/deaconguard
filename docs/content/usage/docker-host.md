@@ -17,14 +17,14 @@ It takes a second or two and only reads. It never starts a Docker that is stoppe
 
 ## What you see
 
-The host's **Docker host** tab shows the engine's version and where it listens, **who can control it**, the **settings in force**, and a table of the **running containers**, above the findings. For each container the table shows who it runs as, whether its root file system is read-only, whether it drops Docker's default capabilities, its memory limit, and the serious findings about it.
+The host's **Docker host** tab shows the engine's version and where it listens, **who can control it**, the **settings in force**, and a table of the **running containers**, above the findings. For each container the table shows who it runs as, whether its root file system is read-only, whether it drops Docker's default capabilities, its memory limit, and the serious findings about it. The settings come from the engine itself (`docker info`), so an edit to `daemon.json` shows once Docker uses it.
 
 <div className="screenshot">
   <ThemedImage
     alt="The running containers on docker-01: monitor, backup, ci and shop-db-1 run as root with Docker's defaults and have concerns such as privileged and host files; runsafe, safe-app-1 and shop-api-1 run as 1000:1000, read-only, with memory limits and no concerns. Below, the first findings."
     sources={{ light: '/img/screens/docker-containers-light.png', dark: '/img/screens/docker-containers-dark.png' }}
   />
-</div> The settings come from the engine itself (`docker info`), so an edit to `daemon.json` shows once Docker uses it.
+</div>
 
 <div className="screenshot">
   <ThemedImage
