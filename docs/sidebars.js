@@ -22,6 +22,7 @@ module.exports = {
       label: 'Upgrade notes',
       link: { type: 'doc', id: 'upgrade-notes/index' },
       items: [
+        { type: 'category', label: '1.45', collapsed: true, items: ['upgrade-notes/v1-45/v1-45-0'] },
         { type: 'category', label: '1.44', collapsed: true, items: ['upgrade-notes/v1-44/v1-44-0'] },
         { type: 'category', label: '1.43', collapsed: true, items: ['upgrade-notes/v1-43/v1-43-0'] },
         { type: 'category', label: '1.42', collapsed: true, items: ['upgrade-notes/v1-42/v1-42-0'] },
@@ -31,7 +32,6 @@ module.exports = {
         { type: 'category', label: '1.38', collapsed: true, items: ['upgrade-notes/v1-38/v1-38-0'] },
         { type: 'category', label: '1.37', collapsed: true, items: ['upgrade-notes/v1-37/v1-37-0'] },
         { type: 'category', label: '1.36', collapsed: true, items: ['upgrade-notes/v1-36/v1-36-2', 'upgrade-notes/v1-36/v1-36-1', 'upgrade-notes/v1-36/v1-36-0'] },
-        { type: 'category', label: '1.35', collapsed: true, items: ['upgrade-notes/v1-35/v1-35-0'] },
       ],
     },
     {

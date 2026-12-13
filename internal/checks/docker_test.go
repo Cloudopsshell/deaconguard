@@ -60,7 +60,7 @@ func TestDockerBadlyConfigured(t *testing.T) {
 			`{"name":"/portainer","image":"p:1","mounts":[{"Source":"/var/run/docker.sock","Destination":"/var/run/docker.sock"}],"ports":{}}`,
 		"ufw": "Status: active\n-N DOCKER-USER\n-A DOCKER-USER -j RETURN", "apparmor": "Y",
 	}, true)
-	want := "api-open apparmor-off cgroup-v1 config-writable insecure-registry key-readable live-restore logs-unlimited no-new-privileges ports-past-ufw seccomp-off socket-in-container socket-open userns"
+	want := "api-open apparmor-off cgroup-v1 config-writable containers-capabilities-kept containers-no-memory-limit containers-root containers-writable insecure-registry key-readable live-restore logs-unlimited no-new-privileges ports-past-ufw seccomp-off socket-in-container socket-open userns"
 	if got := dockerRules(result); got != want {
 		t.Fatalf("rules\n got %s\nwant %s", got, want)
 	}
@@ -116,5 +116,115 @@ func TestDockerStates(t *testing.T) {
 	unasked := evaluateDocker(map[string]string{"engines": dockerEngineFacts("-H", "fd://")}, false)
 	if len(unasked.Findings) != 0 || unasked.Status != StatusPartial {
 		t.Errorf("not asked: %+v", unasked)
+	}
+}
+
+func TestDockerContainerSettings(t *testing.T) {
+	containers := strings.Join([]string{
+		// Hardened: nothing to report.
+		`{"name":"/api","image":"api:2","user":"1000","env":["PATH=/usr/bin","DB_PASSWORD_FILE=/run/secrets/db"],"labels":{"com.docker.compose.project":"shop","com.docker.compose.service":"api","com.docker.compose.project.config_files":"/srv/shop/compose.yaml"},` +
+			`"mounts":[{"Type":"volume","Source":"/var/lib/docker/volumes/x/_data","Destination":"/data","RW":true}],"host":{"ReadonlyRootfs":true,"CapDrop":["ALL"],"CapAdd":["NET_BIND_SERVICE"],"Memory":536870912}}`,
+		`{"name":"/ci","image":"docker:dind","user":"","env":["DOCKER_TLS_CERTDIR=/certs"],"host":{"Privileged":true}}`,
+		`{"name":"/monitor","image":"agent:1","user":"","env":["API_TOKEN=abc123def","DATABASE_URL=postgres://app:s3cret@db/app","LOG_TOKEN_URL=https://x","ENABLE=true","GPG_KEY=ABCD"],` +
+			`"mounts":[{"Type":"bind","Source":"/","Destination":"/host","RW":false},{"Type":"bind","Source":"/etc/localtime","Destination":"/etc/localtime","RW":false}],` +
+			`"host":{"NetworkMode":"host","PidMode":"host","CapAdd":["CAP_SYS_PTRACE","chown"],"SecurityOpt":["apparmor=unconfined","seccomp:unconfined","label=disable"]}}`,
+		`{"name":"/backup","image":"b:1","user":"0","mounts":[{"Type":"bind","Source":"/root/.ssh","Destination":"/keys","RW":true}],"host":{"Devices":[{"PathOnHost":"/dev/sda"}],"Memory":1073741824}}`,
+		`{"name":"/k8s_web_web-1_default","image":"web:1","labels":{"io.kubernetes.pod.name":"web-1"},"host":{"Privileged":true}}`,
+		`{"name":"/deaconguard-agent-1","image":"ghcr.io/cloudopsshell/deaconguard:1.45.0","user":"0","env":["DEACONGUARD_HOST_ROOT=/host"],"host":{"NetworkMode":"host","PidMode":"host"}}`,
+	}, "\n")
+	result := evaluateDocker(map[string]string{
+		"installed": "/usr/bin/dockerd", "engines": "ENGINE 0 root\nARG -H\nARG fd://\nFILE /etc/docker/daemon.json\nJSON {\"live-restore\":true,\"log-driver\":\"local\"}",
+		"info":       `{"ServerVersion":"29.1.3","LoggingDriver":"local","CgroupVersion":"2","LiveRestoreEnabled":true,"SecurityOptions":["name=apparmor","name=seccomp,profile=builtin"]}`,
+		"containers": containers, "apparmor": "Y",
+	}, true)
+	byRule := map[string][]Finding{}
+	for _, finding := range result.Findings {
+		byRule[strings.TrimPrefix(finding.Rule, "docker.")] = append(byRule[strings.TrimPrefix(finding.Rule, "docker.")], finding)
+	}
+	evidence := func(rule string) string {
+		var all []string
+		for _, finding := range byRule[rule] {
+			all = append(all, finding.Container+": "+finding.Evidence)
+		}
+		return strings.Join(all, " | ")
+	}
+	for rule, want := range map[string]string{
+		"container-privileged":         "ci",
+		"container-host-namespace":     "monitor",
+		"container-capabilities":       "monitor",
+		"container-unconfined":         "monitor",
+		"container-host-files":         "monitor backup",
+		"container-secret-env":         "monitor",
+		"containers-root":              "",
+		"containers-writable":          "",
+		"containers-capabilities-kept": "",
+		"containers-no-memory-limit":   "",
+		"containers-new-privileges":    "-",
+		"no-new-privileges":            "",
+		"userns":                       "",
+	} {
+		findings := byRule[rule]
+		if want == "-" {
+			if len(findings) != 0 {
+				t.Errorf("%s: %s", rule, evidence(rule))
+			}
+			continue
+		}
+		if len(findings) == 0 {
+			t.Errorf("%s: missing", rule)
+			continue
+		}
+		for _, name := range strings.Fields(want) {
+			if !strings.Contains(evidence(rule), name+": ") {
+				t.Errorf("%s: no finding for %s in %s", rule, name, evidence(rule))
+			}
+		}
+	}
+	if got := evidence("container-secret-env"); !strings.Contains(got, "API_TOKEN, DATABASE_URL") || strings.Contains(got, "s3cret") || strings.Contains(got, "abc123") || strings.Contains(got, "LOG_TOKEN_URL") || strings.Contains(got, "GPG_KEY") {
+		t.Errorf("secret evidence %q", got)
+	}
+	// No SELinux here, and Docker disables its labels for --pid=host itself.
+	if got := byRule["container-unconfined"][0].Title; got != "Container monitor runs without AppArmor and the system call filter (seccomp)" {
+		t.Errorf("unconfined title %q", got)
+	}
+	if got := evidence("container-host-files"); !strings.Contains(got, "/root/.ssh on /keys") || !strings.Contains(got, "device /dev/sda") || strings.Contains(got, "localtime") {
+		t.Errorf("host files %q", got)
+	}
+	for _, finding := range byRule["container-host-files"] {
+		if (finding.Container == "monitor") != (finding.Severity == "MEDIUM") {
+			t.Errorf("host files severity %s for %s", finding.Severity, finding.Container)
+		}
+	}
+	if got := byRule["containers-root"][0].Evidence; got != "backup, ci, monitor" {
+		t.Errorf("root %q", got)
+	}
+	if got := byRule["containers-capabilities-kept"][0].Evidence; got != "backup, monitor" {
+		t.Errorf("capabilities kept %q (privileged ci has them all and is reported as such)", got)
+	}
+	if got := byRule["containers-no-memory-limit"][0].Evidence; got != "ci, monitor" {
+		t.Errorf("memory %q", got)
+	}
+	if !strings.Contains(byRule["container-privileged"][0].Detail, "Start it without --privileged, and") {
+		t.Errorf("docker run advice expected: %s", byRule["container-privileged"][0].Detail)
+	}
+	settings := result.Docker.ContainerSettings
+	if len(settings) != 4 || settings[3].Name != "api" || settings[3].Compose != "shop/api" || !settings[3].ReadOnly || !settings[3].DropsCapabilities || settings[3].Memory != "512 MiB" || len(settings[3].Concerns) != 0 || settings[0].Name != "monitor" {
+		t.Fatalf("settings %+v", settings)
+	}
+	if settings[1].Name != "backup" || settings[1].User != "0" || settings[1].Memory != "1 GiB" {
+		t.Errorf("backup %+v", settings[1])
+	}
+	if !strings.Contains(strings.Join(result.Notes, " "), "deaconguard-agent-1, the DeaconGuard agent") {
+		t.Errorf("notes %v", result.Notes)
+	}
+}
+
+func TestDockerContainersWithEngineDefaults(t *testing.T) {
+	// User namespaces make root in a container someone else here, and a
+	// container that opts out of the engine's no-new-privileges is named.
+	containers := `{"name":"/app","image":"app:1","user":"","host":{"SecurityOpt":["no-new-privileges=false"],"UsernsMode":"host","CapDrop":["ALL"],"ReadonlyRootfs":true,"Memory":1048576}}`
+	result := evaluateDocker(map[string]string{"engines": dockerEngineFacts("-H", "fd://"), "info": dockerSafeInfo, "containers": containers, "apparmor": "Y"}, true)
+	if got := dockerRules(result); got != "container-host-namespace containers-new-privileges" {
+		t.Errorf("rules %q", got)
 	}
 }

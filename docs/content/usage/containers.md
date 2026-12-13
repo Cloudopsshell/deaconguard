@@ -21,7 +21,7 @@ The agent asks the machine's own container tools, if they are installed:
 | Podman | `podman ps` and `podman inspect` (containers run by root) |
 | containerd and CRI-O, such as Kubernetes nodes | `crictl ps` and `crictl inspect` |
 
-From agent 1.8.0, they are asked for stopped containers too (`ps -a`), and for each container's state, when it was created, started and stopped, its exit code, restart count, user, whether it is privileged, its network, published ports and command. The agent also reads which user the container's main process actually runs as, from `/proc`. Up to 300 containers are listed.
+From agent 1.8.0, they are asked for stopped containers too (`ps -a`), and for each container's state, when it was created, started and stopped, its exit code, restart count, user, whether it is privileged, its network, published ports and command. The agent also reads which user the container's main process actually runs as, from `/proc`. Up to 300 containers are listed. What a Docker container is allowed on the machine, such as privileged, the machine's network or files, or secrets in its variables, is reported by the [Docker host](./docker-host.md#running-containers) check (1.45.0 and later).
 
 A **stopped container is listed but not checked**: it has no running process whose files the agent could read. Check its image instead, on the [Images](./images.md) page or with `deaconguard image scan`.
 

@@ -8,6 +8,12 @@ upgrade notes.
 
 ## [Unreleased]
 
+## [1.45.0] - 2026-12-13
+
+### Added
+
+- **Settings of running containers.** The Docker host check also looks at each running container started with `docker run` or Compose: whether it is privileged, shares the machine's network, processes or shared memory, adds capabilities that reach the machine, turns off seccomp, AppArmor or SELinux, mounts the machine's own folders or disks, or gets passwords, tokens or keys in environment variables (only the variables' names are reported, never their values). It also names the containers that run as root without user namespaces, have a writable root file system, keep Docker's default capabilities, or have no memory limit. Each finding says what to change, in Compose or for `docker run`, as the container was started. The **Docker host** tab has a table of the running containers and their settings. Containers that Kubernetes started are left to the Kubernetes check, and DeaconGuard's own agent is left out. It only reads. Agents 1.45.0 and later.
+
 ## [1.44.0] - 2026-12-12
 
 ### Added
