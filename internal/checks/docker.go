@@ -38,7 +38,8 @@ var dockerFacts = []fact{
 	{"info", `pgrep -x dockerd >/dev/null && [ -S /var/run/docker.sock ] && timeout 20 "$(command -v docker || echo /snap/bin/docker)" -H unix:///var/run/docker.sock info --format '{{json .}}'`},
 	{"containers", `pgrep -x dockerd >/dev/null && [ -S /var/run/docker.sock ] && timeout 20 "$(command -v docker || echo /snap/bin/docker)" -H unix:///var/run/docker.sock ps -q --no-trunc | head -n 300 | ` +
 		`while read -r id; do timeout 20 "$(command -v docker || echo /snap/bin/docker)" -H unix:///var/run/docker.sock inspect --format ` +
-		`'{"name":{{json .Name}},"image":{{json .Config.Image}},"mounts":{{json .Mounts}},"ports":{{json .NetworkSettings.Ports}}}' "$id"; done`},
+		`'{"name":{{json .Name}},"image":{{json .Config.Image}},"mounts":{{json .Mounts}},"ports":{{json .NetworkSettings.Ports}},` +
+		`"user":{{json .Config.User}},"env":{{json .Config.Env}},"labels":{{json .Config.Labels}},"host":{{json .HostConfig}}}' "$id"; done`},
 	{"files", `for f in /var/run/docker.sock /etc/docker /etc/docker/daemon.json; do [ -e "$f" ] && stat -Lc '%a %u %g %U %G %n' "$f"; done; ` +
 		`find /etc/docker -maxdepth 3 -type f \( -name '*key*.pem' -o -name '*.key' \) -exec stat -Lc '%a %u %g %U %G %n' {} + | head -n 50`},
 	{"group", "getent group docker"},
@@ -62,6 +63,9 @@ type DockerHost struct {
 	// Settings are the engine's settings in force, for reading.
 	Settings   []DockerSetting `json:"settings,omitempty"`
 	Containers int             `json:"containers"`
+	// ContainerSettings are what each running container started with
+	// docker run or Compose is allowed (1.45.0 and later).
+	ContainerSettings []DockerContainerSettings `json:"container_settings"`
 }
 
 // DockerController is someone, or a container, that can control the engine.
@@ -130,10 +134,17 @@ type dockerContainer struct {
 	Name   string `json:"name"`
 	Image  string `json:"image"`
 	Mounts []struct {
+		Type        string
 		Source      string
 		Destination string
+		RW          bool
 	} `json:"mounts"`
-	Ports map[string][]struct {
+	User   string            `json:"user"`
+	RawEnv []string          `json:"env"`
+	Labels map[string]string `json:"labels"`
+	Host   dockerHostConfig  `json:"host"`
+	Env    map[string]string `json:"-"`
+	Ports  map[string][]struct {
 		HostIP   string `json:"HostIp"`
 		HostPort string
 	} `json:"ports"`
@@ -211,10 +222,17 @@ func evaluateDocker(facts map[string]string, privileged bool) Result {
 
 	containers := parseDockerContainers(facts["containers"])
 	checkDockerControl(&result, host, facts, *main, containers)
+	userns, noNewPrivileges := main.config.UsernsRemap != "", main.config.NoNewPrivs
 	if asked || !main.unreadable {
-		checkDockerSettings(&result, host, facts, *main, info, asked)
+		userns, noNewPrivileges = checkDockerSettings(&result, host, facts, *main, info, asked)
 	}
 	checkDockerPorts(&result, facts["ufw"], main.config, containers)
+	confinement := map[string]bool{}
+	for _, option := range info.SecurityOptions {
+		name, _, _ := strings.Cut(strings.TrimPrefix(option, "name="), ",")
+		confinement[name] = true
+	}
+	checkDockerContainers(&result, host, containers, userns, noNewPrivileges, confinement)
 
 	if !host.Running {
 		result.note("Docker is installed but not running. Its settings were read from %s; what is in force shows once it runs.", main.file)
@@ -383,6 +401,12 @@ func parseDockerContainers(text string) []dockerContainer {
 		var container dockerContainer
 		if json.Unmarshal([]byte(line), &container) == nil && container.Name != "" {
 			container.Name = strings.TrimPrefix(container.Name, "/")
+			container.Env = make(map[string]string, len(container.RawEnv))
+			for _, variable := range container.RawEnv {
+				name, value, _ := strings.Cut(variable, "=")
+				container.Env[name] = value
+			}
+			container.RawEnv = nil
 			containers = append(containers, container)
 		}
 	}
@@ -458,7 +482,7 @@ func checkDockerControl(result *Result, host *DockerHost, facts map[string]strin
 
 // checkDockerSettings reports the engine's own settings. Where it could be
 // asked, what is in force counts, not what the files say.
-func checkDockerSettings(result *Result, host *DockerHost, facts map[string]string, engine dockerEngine, info dockerInfo, asked bool) {
+func checkDockerSettings(result *Result, host *DockerHost, facts map[string]string, engine dockerEngine, info dockerInfo, asked bool) (userns, noNewPrivileges bool) {
 	config := engine.config
 	set := func(name, value string, good bool) {
 		host.Settings = append(host.Settings, DockerSetting{Name: name, Value: value, Good: good})
@@ -475,7 +499,7 @@ func checkDockerSettings(result *Result, host *DockerHost, facts map[string]stri
 	}
 	where := engine.file
 
-	userns := config.UsernsRemap != ""
+	userns = config.UsernsRemap != ""
 	if asked {
 		_, userns = option("userns")
 	}
@@ -578,6 +602,7 @@ func checkDockerSettings(result *Result, host *DockerHost, facts map[string]stri
 			Detail:   "For these registries Docker accepts plain HTTP or any certificate, so someone on the network between can hand this machine a changed image, or read the registry's password. Give the registry a certificate, put its CA in /etc/docker/certs.d/, and remove it from insecure-registries.",
 			Evidence: "insecure registries: " + truncate(strings.Join(insecure, ", "), 300)})
 	}
+	return userns, privileges
 }
 
 // localRegistry reports whether an insecure registry is this machine, as

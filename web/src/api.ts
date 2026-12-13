@@ -1029,6 +1029,21 @@ export interface DockerHost {
   controllers?: { kind: string; name: string; how: string }[];
   settings?: { name: string; value: string; good: boolean }[];
   containers: number;
+  /** What each running container started with docker run or Compose is allowed (1.45.0 and later). */
+  container_settings?: DockerContainerSettings[];
+}
+
+/** One running container's settings, from the Docker host check. */
+export interface DockerContainerSettings {
+  name: string;
+  image: string;
+  /** The Compose project and service, as project/service. */
+  compose?: string;
+  user: string;
+  read_only: boolean;
+  drops_capabilities: boolean;
+  memory?: string;
+  concerns?: string[];
 }
 
 /** What the quantum readiness check read of a machine's cryptography. */

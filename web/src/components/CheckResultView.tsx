@@ -1,7 +1,7 @@
 import { ChevronRight, FileDown, Info, ShieldCheck } from "lucide-react";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router";
-import { cbomDownloadUrl, type CheckFinding, type CheckId, type CheckResult, type CryptoInventory, type DockerHost } from "../api";
+import { cbomDownloadUrl, type CheckFinding, type CheckId, type CheckResult, type CryptoInventory, type DockerContainerSettings, type DockerHost } from "../api";
 import { checkStatusStyle } from "../lib/checks";
 import { normalizeSeverity, severityOrder } from "../lib/format";
 import { Card, CardHeader, EmptyState, ErrorMessage, SeverityBadge, Table, Td, Th, cx } from "./ui";
@@ -300,6 +300,58 @@ function DockerHostCard({ docker }: { docker: DockerHost }) {
           </section>
         </div>
       )}
+      {(docker.container_settings ?? []).length > 0 && <DockerContainersTable containers={docker.container_settings ?? []} />}
+      {docker.container_settings === undefined && docker.running && docker.containers > 0 && (
+        <p className="border-t border-slate-200 px-5 py-3 text-sm text-slate-500 dark:border-slate-800 dark:text-slate-400">
+          Upgrade this machine's agent to 1.45.0 or later to see what each running container is allowed.
+        </p>
+      )}
     </Card>
+  );
+}
+
+function DockerContainersTable({ containers }: { containers: DockerContainerSettings[] }) {
+  const yes = (good: boolean, text: string) => <span className={good ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300"}>{text}</span>;
+  return (
+    <section className="border-t border-slate-200 px-5 py-4 dark:border-slate-800">
+      <h4 className="text-sm font-semibold">Running containers</h4>
+      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">What each container started with docker run or Compose is allowed on this machine.</p>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="text-xs text-slate-500 dark:text-slate-400">
+            <tr>
+              <th className="py-2 pr-4 font-medium">Container</th>
+              <th className="py-2 pr-4 font-medium">Runs as</th>
+              <th className="py-2 pr-4 font-medium">Root file system</th>
+              <th className="py-2 pr-4 font-medium">Capabilities</th>
+              <th className="py-2 pr-4 font-medium">Memory limit</th>
+              <th className="py-2 font-medium">Concerns</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            {containers.map((container) => (
+              <tr key={container.name} className="align-top">
+                <td className="py-2 pr-4">
+                  <div className="font-medium break-all">{container.name}</div>
+                  <div className="text-xs text-slate-500 break-all dark:text-slate-400">{container.image}</div>
+                  {container.compose && <div className="text-xs text-slate-500 break-all dark:text-slate-400">Compose {container.compose}</div>}
+                </td>
+                <td className="py-2 pr-4 whitespace-nowrap">{yes(!/^(root|0)(:|$)/.test(container.user), container.user)}</td>
+                <td className="py-2 pr-4 whitespace-nowrap">{yes(container.read_only, container.read_only ? "Read-only" : "Writable")}</td>
+                <td className="py-2 pr-4">{yes(container.drops_capabilities, container.drops_capabilities ? "Only those added" : "Docker's defaults")}</td>
+                <td className="py-2 pr-4 whitespace-nowrap">{yes(!!container.memory, container.memory ?? "None")}</td>
+                <td className="py-2">
+                  {(container.concerns ?? []).length === 0 ? (
+                    <span className="text-slate-500 dark:text-slate-400">None</span>
+                  ) : (
+                    <span className="text-red-700 dark:text-red-300">{(container.concerns ?? []).join(", ")}</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
