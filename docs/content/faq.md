@@ -71,7 +71,11 @@ Yes: add a channel under **Settings → Notifications** for email, Slack, Micros
 
 ### Can I script DeaconGuard, or connect it to our SIEM or ticketing?
 
-Yes. Scripts and CI pipelines use the [API](./reference/api.md) with an API token. Notifications go to syslog, Splunk, Jira and ServiceNow as well as email, Slack, Teams and webhooks; see [Notifications](./usage/notifications.md).
+Yes. Scripts and CI pipelines use the [API](./reference/api.md) with an API token, and AI assistants use it through [`deaconguard mcp`](./usage/ai-assistants.md). Notifications go to syslog, Splunk, Jira and ServiceNow as well as email, Slack, Teams and webhooks; see [Notifications](./usage/notifications.md).
+
+### Does DeaconGuard use AI?
+
+No. DeaconGuard's checks are fixed rules and the distributions' own security data, and it sends nothing to an AI. From 1.46.0, your own AI assistant can read it, if you connect one: see [Use with AI assistants](./usage/ai-assistants.md).
 
 ### Can I run DeaconGuard in Docker or Kubernetes?
 

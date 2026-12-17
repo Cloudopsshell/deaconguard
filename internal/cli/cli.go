@@ -77,6 +77,8 @@ func Run(arguments []string, input io.Reader, output, diagnostics io.Writer) int
 		err = runToken(arguments[1:], output)
 	case "setup":
 		err = runSetup(arguments[1:], output, diagnostics)
+	case "mcp":
+		err = runMCP(arguments[1:], input, output, diagnostics)
 	case "version", "--version", "-v":
 		fmt.Fprintln(output, buildinfo.String())
 		return 0
@@ -639,6 +641,15 @@ Agent (on each machine to scan):
                                              enroll with the server that made TOKEN
   deaconguard agent run                      wait for scans (the deaconguard-agent service)
   deaconguard agent status
+
+AI assistants (https://docs.deaconguard.io/usage/ai-assistants):
+  deaconguard mcp --url https://HOST:8443 [--token-file FILE] [--ca-file FILE] [--allow-scans]
+                                       let an AI assistant (Claude, Cursor, VS Code and other MCP
+                                       tools) read DeaconGuard: run by the assistant on your own
+                                       computer, it speaks MCP on standard input and output and reads
+                                       the server with an API token (Viewer role; --token-file or
+                                       DEACONGUARD_API_TOKEN); --ca-file trusts the server's own
+                                       certificate; --allow-scans lets it start scans (Operator role)
 
 In a container (https://docs.deaconguard.io/installation/kubernetes):
   DEACONGUARD_ADMIN_USER, DEACONGUARD_ADMIN_PASSWORD_FILE   serve creates the first account

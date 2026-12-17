@@ -96,7 +96,7 @@ Sessions last 12 hours.
 
 ### API tokens
 
-**My account → API tokens** creates tokens for scripts and tools to use the API as you, with a role up to your own; see [API](../reference/api.md).
+**My account → API tokens** creates tokens for scripts and tools to use the API as you, with a role up to your own; see [API](../reference/api.md). An AI assistant gets one of its own, with the Viewer role: see [Use with AI assistants](./ai-assistants.md).
 
 ## Managing accounts
 

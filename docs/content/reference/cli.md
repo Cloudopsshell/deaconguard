@@ -54,6 +54,12 @@ Run as root after installing the package; the install script runs these for you.
 
 On a server installed as a service, run `user` and `token` commands as the service user: `sudo -u deaconguard deaconguard …`. In a container, run them in it: `docker compose exec server deaconguard …`, or `kubectl -n deaconguard exec deaconguard-0 -- deaconguard …`.
 
+## AI assistants
+
+| Command | Does |
+| --- | --- |
+| `deaconguard mcp --url https://HOST:8443 [--token-file FILE] [--ca-file FILE] [--allow-scans]` | Let an AI assistant read DeaconGuard through MCP, on standard input and output (1.46.0 and later). Run by the assistant on your own computer; reads the server with an API token from `--token-file` or `DEACONGUARD_API_TOKEN`, best a Viewer one. `--ca-file` trusts the server's own certificate; `--allow-scans` lets it start scans, with an Operator token. Checks the address, certificate and token when it starts. See [Use with AI assistants](../usage/ai-assistants.md). |
+
 ## Agent
 
 | Command | Does |

@@ -7,10 +7,11 @@ One page per release, newest first: what's new, what to do before you upgrade, a
 
 **Upgrading across several releases?** Read the page of every release between yours and the new one: from 1.20.0 to 1.21.0, the pages for 1.20.1, 1.20.2, 1.20.3 and 1.21.0. You can upgrade straight to the newest release; you don't need to install each one in turn.
 
-Releases with nothing to do say so. The last 10 minor lines (now 1.36 to 1.45) are here; the [changelog](https://github.com/Cloudopsshell/deaconguard/blob/main/CHANGELOG.md) has every release, and its notes for older ones.
+Releases with nothing to do say so. The last 10 minor lines (now 1.37 to 1.46) are here; the [changelog](https://github.com/Cloudopsshell/deaconguard/blob/main/CHANGELOG.md) has every release, and its notes for older ones.
 
 | Release | Released | What to do |
 | --- | --- | --- |
+| [1.46.0](./v1-46/v1-46-0.md) | 2026-12-17 | Nothing to do. Install it on the computer of an AI assistant to connect it |
 | [1.45.0](./v1-45/v1-45-0.md) | 2026-12-13 | Nothing to do. Upgrade the agents for the settings of running containers in the Docker host check |
 | [1.44.0](./v1-44/v1-44-0.md) | 2026-12-12 | Nothing to do. Upgrade the agents for the Docker host check |
 | [1.43.0](./v1-43/v1-43-0.md) | 2026-12-12 | Back up: database schema 38. Images show who signed them after their next scan; pin the GitHub Action to `v1.43.0` for `signed-by` |
@@ -20,6 +21,3 @@ Releases with nothing to do say so. The last 10 minor lines (now 1.36 to 1.45) a
 | [1.39.0](./v1-39/v1-39-0.md) | 2026-12-09 | Back up: database schema 36. Quantum readiness scores show once the check runs again; pin the GitHub Action to `v1.39.0` for `fail-on-quantum` |
 | [1.38.0](./v1-38/v1-38-0.md) | 2026-12-09 | Nothing to do. Upgrade the agents for the Quantum readiness check |
 | [1.37.0](./v1-37/v1-37-0.md) | 2026-12-09 | Nothing to do. Upgrade the agents for the Secrets in files check; the first scan of each image reads its layers again |
-| [1.36.2](./v1-36/v1-36-2.md) | 2026-12-05 | Nothing to do |
-| [1.36.1](./v1-36/v1-36-1.md) | 2026-12-03 | Nothing to do. Upgrade the server for severities on Debian and Ubuntu CVEs those distributions haven't rated |
-| [1.36.0](./v1-36/v1-36-0.md) | 2026-11-26 | Nothing to do. Upgrade the agents on hosts with Linux 4.18 to 5.7 for live detection there; with Helm, set `agent.olderKernels` for such nodes |

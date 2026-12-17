@@ -1,0 +1,80 @@
+# DeaconGuard
+
+> Find what's vulnerable, misconfigured or compromised across your Linux servers, Kubernetes clusters and container images, from one dashboard you host.
+
+DeaconGuard is free and open source (MIT): a server with a web dashboard, and an agent on each Linux or macOS machine that checks it read-only. AI assistants can read a DeaconGuard server with `deaconguard mcp`; see Use with AI assistants.
+
+## Getting started
+
+- [DeaconGuard documentation](https://docs.deaconguard.io/): Find what's vulnerable, misconfigured or compromised across your Linux servers, Kubernetes clusters and container images, from one dashboard you host.
+- [Quick start](https://docs.deaconguard.io/quick-start): Install a DeaconGuard server, enroll a first machine and run a scan.
+
+## Installation
+
+- [Requirements](https://docs.deaconguard.io/installation/requirements): Operating systems, accounts and network access DeaconGuard needs.
+- [Install script](https://docs.deaconguard.io/installation/install-script): Install a DeaconGuard server or agent with one command.
+- [Manual install](https://docs.deaconguard.io/installation/manual-install): Install the DeaconGuard package or binary yourself.
+- [Docker and Compose](https://docs.deaconguard.io/installation/docker): Run the DeaconGuard server, and an agent for the Docker host, in containers.
+- [Kubernetes](https://docs.deaconguard.io/installation/kubernetes): Run the DeaconGuard server in Kubernetes, and an agent on every node, with Helm or Kustomize.
+- [Upgrade](https://docs.deaconguard.io/installation/upgrade): Upgrade DeaconGuard servers and agents, with the install script, packages, Docker Compose, Helm or Kustomize.
+- [Uninstall](https://docs.deaconguard.io/installation/uninstall): Remove DeaconGuard and, optionally, its data.
+
+## Upgrade notes
+
+- [Upgrade notes](https://docs.deaconguard.io/upgrade-notes): What changed in each DeaconGuard release, and what to do when you upgrade to it, by install method.
+
+## Using DeaconGuard
+
+- [Server](https://docs.deaconguard.io/usage/server): Set up and run the DeaconGuard server and its dashboard.
+- [Agents](https://docs.deaconguard.io/usage/agents): Enroll machines, automate enrollment and manage agents.
+- [Vulnerabilities and what to fix first](https://docs.deaconguard.io/usage/vulnerabilities): Known exploited (CISA KEV) and likely exploited (EPSS) vulnerabilities, CVSS scores, trends and host tags.
+- [Application libraries and SBOM](https://docs.deaconguard.io/usage/libraries-and-sbom): Find vulnerable application libraries with OSV, and download a software bill of materials for every scan.
+- [Running containers](https://docs.deaconguard.io/usage/containers): See the containers on your machines, Docker, Podman and Kubernetes nodes alike, and check the running ones for vulnerable packages and libraries.
+- [Images in registries](https://docs.deaconguard.io/usage/images): Check container images in Docker Hub, GHCR, Quay, Harbor and other registries before they run, from the dashboard or the command line, without running them.
+- [Images in CI/CD pipelines](https://docs.deaconguard.io/usage/ci-cd): Check a container image, an image archive or a project folder in a pipeline, fail the build on what matters, and publish SARIF, JUnit or SBOM reports.
+- [Dockerfiles, manifests and cloud templates](https://docs.deaconguard.io/usage/config-checks): Check Dockerfiles, Kubernetes manifests, Terraform and CloudFormation in a pipeline, before anything is built or deployed, for risky settings such as root containers, public buckets and open firewalls.
+- [Host changes](https://docs.deaconguard.io/usage/host-changes): Find out when a machine gets a new port open to the network, a new account or administrator, a sudoers rule, an SSH key, a service or a scheduled job, compared with its previous scan.
+- [Attack paths](https://docs.deaconguard.io/usage/attack-paths): Find the ways an account on a Linux machine could become root, the private keys and credentials other accounts can read, and SSH keys trusted on many machines.
+- [Docker host](https://docs.deaconguard.io/usage/docker-host): Check how Docker itself is set up on a machine, whether its API is open to the network, who can control it, and what each running container is allowed.
+- [Secrets in files](https://docs.deaconguard.io/usage/secrets): Find passwords, private keys and tokens left in container images, on servers and in project folders, shown masked.
+- [Quantum readiness](https://docs.deaconguard.io/usage/quantum): Check that SSH and TLS offer a post-quantum key exchange, and list the keys and certificates to replace later.
+- [Live detection](https://docs.deaconguard.io/usage/live-detection): Find attacks on Linux machines, containers and Kubernetes nodes as they happen, with DeaconGuard's own watchers in the kernel. What it watches, what it doesn't, what it needs and what it costs.
+- [Kubernetes clusters](https://docs.deaconguard.io/usage/kubernetes): Check a running Kubernetes cluster through its API, read-only - workloads, RBAC, namespaces, network policies, the version and its CVEs, the API server's settings and running images.
+- [TLS, network and web checks](https://docs.deaconguard.io/usage/network): Check TLS certificates and settings, find open ports and exposed services on networks you own, and check web sites for published files and missing protections, from the outside, without logging in.
+- [Server audits](https://docs.deaconguard.io/usage/audits): Audit a server from top to bottom, graded A to F, for handing a newly built server over or checking an existing one.
+- [Compliance](https://docs.deaconguard.io/usage/compliance): Read a server audit framework by framework, for NIST SP 800-53, PCI DSS, HIPAA, ISO/IEC 27001 and the DISA STIG for the machine's operating system, and include the mapping in reports.
+- [Policies](https://docs.deaconguard.io/usage/policies): Add your organisation's own controls to every server audit, written in YAML.
+- [Reports](https://docs.deaconguard.io/usage/reports): Turn an audit or scan into a branded PDF, HTML, Excel, CSV or JSON report, share it with a link, and check that a report is genuine.
+- [Notifications](https://docs.deaconguard.io/usage/notifications): Email, Slack, Microsoft Teams and webhook notifications for newly exploited vulnerabilities on hosts and in their containers, malware, configuration findings, host changes such as new ports, accounts or SSH keys, new attack paths to root and secrets left in files, live detection alerts, failed scans and offline agents, a summary of every scan, and daily or weekly digests.
+- [Use with AI assistants](https://docs.deaconguard.io/usage/ai-assistants): Let Claude, Cursor, VS Code and other AI assistants read your DeaconGuard server through MCP, read-only, with an API token.
+- [Accounts and sign-in](https://docs.deaconguard.io/usage/accounts): Dashboard accounts and their roles, two-step sign-in with passkeys or an authenticator app, recovery codes, appearance, and what to do when someone loses access.
+- [Single sign-on](https://docs.deaconguard.io/usage/single-sign-on): Sign in to the dashboard with your identity provider over OpenID Connect, such as Microsoft Entra ID, Google, Okta, Keycloak or Authentik, with roles from its groups.
+- [Local mode](https://docs.deaconguard.io/usage/local-mode): Scan a single machine without a server or accounts.
+- [Dashboard](https://docs.deaconguard.io/usage/dashboard): What the DeaconGuard dashboard shows.
+- [Backup and restore](https://docs.deaconguard.io/usage/backup-and-restore): Back up and restore DeaconGuard's data.
+
+## About DeaconGuard
+
+- [Checks](https://docs.deaconguard.io/checks): What each DeaconGuard check looks at, and the commands it runs.
+- [Supported distributions](https://docs.deaconguard.io/supported-distributions): Which Linux distributions and macOS releases DeaconGuard scans, the advisory data it uses for each, and how it tells you a release is past its end of life.
+- [Architecture](https://docs.deaconguard.io/architecture): How the DeaconGuard server and agents work, and how they trust each other.
+
+## Security
+
+- [Securing the dashboard](https://docs.deaconguard.io/security/securing-the-dashboard): How to keep the DeaconGuard dashboard away from the internet, and what to turn on when it can't be.
+- [Reaching the agent port](https://docs.deaconguard.io/security/agent-network): How machines outside the server's network reach its agent port, 8444, safely, in a private network, across data centres or over the internet, with steps for Kubernetes and each major cloud.
+- [Verify a release](https://docs.deaconguard.io/security/verify-a-release): Check that a DeaconGuard download is genuine.
+- [Hardening](https://docs.deaconguard.io/security/hardening): Recommendations for running DeaconGuard securely.
+- [Reporting a vulnerability](https://docs.deaconguard.io/security/reporting): How to report a security problem in DeaconGuard.
+
+## Reference
+
+- [CLI reference](https://docs.deaconguard.io/reference/cli): Every deaconguard command.
+- [API](https://docs.deaconguard.io/reference/api): Use DeaconGuard's JSON API from scripts and other tools with an API token.
+- [Environment variables](https://docs.deaconguard.io/reference/environment): Environment variables DeaconGuard and its install script read.
+- [Files and ports](https://docs.deaconguard.io/reference/files-and-ports): Where DeaconGuard keeps its files, and the ports it uses.
+
+## More
+
+- [Versions and releases](https://docs.deaconguard.io/versioning): How DeaconGuard is versioned and where to find release notes.
+- [FAQ](https://docs.deaconguard.io/faq): Common questions about DeaconGuard.
