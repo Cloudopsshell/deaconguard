@@ -531,6 +531,8 @@ A token acts as its account: it never has more than the account's role, follows 
 
 **Works with your AI assistant.** `deaconguard mcp` lets Claude, Cursor, VS Code and other [MCP](https://modelcontextprotocol.io) tools read your DeaconGuard server and answer questions such as "which servers have known exploited vulnerabilities?" or "what should I do about this alert?". It runs on your own computer, reads the server's API with a Viewer API token, and changes nothing; starting scans is off unless you allow it. DeaconGuard itself contains no AI and sends nothing to one: what your assistant reads goes to its provider, so check that is allowed where you work. See [Use with AI assistants](https://docs.deaconguard.io/usage/ai-assistants).
 
+<img src="assets/screenshots/ai-assistant.png" alt="An AI assistant connected to deaconguard mcp answers &quot;What should I fix first on upgrade-01?&quot;: it calls get_host and get_findings, then lists 11 high findings in login/passwd, dbus and libc6, all with fixes and none known exploited, two low configuration findings, and the commands to run, which DeaconGuard doesn't run." width="100%">
+
 ```sh
 deaconguard mcp --url https://SERVER:8443 --token-file ~/.config/deaconguard/api-token --ca-file ~/.config/deaconguard/server.crt
 ```

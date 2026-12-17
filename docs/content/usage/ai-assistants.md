@@ -3,6 +3,8 @@ title: Use with AI assistants
 description: Let Claude, Cursor, VS Code and other AI assistants read your DeaconGuard server through MCP, read-only, with an API token.
 ---
 
+import ThemedImage from '@theme/ThemedImage';
+
 From 1.46.0, an AI assistant can read your DeaconGuard server and answer questions about it in plain language, such as:
 
 - "Which servers have critical vulnerabilities that are known to be exploited?"
@@ -11,6 +13,15 @@ From 1.46.0, an AI assistant can read your DeaconGuard server and answer questio
 - "Which containers on docker-01 run as root?"
 
 It works with any assistant that supports the [Model Context Protocol](https://modelcontextprotocol.io) (MCP): Claude Desktop, Claude Code, VS Code, Cursor and others. DeaconGuard doesn't contain an AI and sends nothing to one: your assistant asks, and `deaconguard mcp` answers from your server.
+
+<div className="screenshot">
+  <ThemedImage
+    alt="An AI assistant connected to deaconguard mcp answers &quot;What should I fix first on upgrade-01?&quot;: it calls get_host and get_findings, then lists 11 high findings in login/passwd, dbus and libc6, all with fixes and none known exploited, two low configuration findings, and the commands to run, which DeaconGuard doesn't run."
+    sources={{ light: '/img/screens/ai-assistant-light.png', dark: '/img/screens/ai-assistant-dark.png' }}
+  />
+</div>
+
+The tool calls show what the assistant read; the answer is the assistant's own summary of it, and the commands are for you to check and run.
 
 ## How it works
 
