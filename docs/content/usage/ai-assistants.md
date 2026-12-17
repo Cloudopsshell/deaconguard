@@ -1,6 +1,6 @@
 ---
 title: Use with AI assistants
-description: Let Claude, Cursor, VS Code and other AI assistants read your DeaconGuard server through MCP, read-only, with an API token.
+description: Let Claude, Cursor, Codex, Gemini CLI, GitHub Copilot and other AI assistants read your DeaconGuard server through MCP, read-only, with an API token.
 ---
 
 import ThemedImage from '@theme/ThemedImage';
@@ -12,7 +12,7 @@ From 1.46.0, an AI assistant can read your DeaconGuard server and answer questio
 - "Explain the live detection alert on db-02 and what I should check."
 - "Which containers on docker-01 run as root?"
 
-It works with any assistant that supports the [Model Context Protocol](https://modelcontextprotocol.io) (MCP): Claude Desktop, Claude Code, VS Code, Cursor and others. DeaconGuard doesn't contain an AI and sends nothing to one: your assistant asks, and `deaconguard mcp` answers from your server.
+It works with any assistant that supports the [Model Context Protocol](https://modelcontextprotocol.io) (MCP) and can run a local MCP server: Claude Desktop and Claude Code, Cursor, OpenAI Codex, Gemini CLI, GitHub Copilot (in VS Code, JetBrains IDEs and Visual Studio), Windsurf, Cline and others. It was tested with the official MCP client; the setup for each assistant below follows its own documentation. Chat websites, such as claude.ai in a browser, ChatGPT, the Gemini app and Microsoft Copilot, can't use it: see [Add it to your assistant](#5-add-it-to-your-assistant). DeaconGuard doesn't contain an AI and sends nothing to one: your assistant asks, and `deaconguard mcp` answers from your server.
 
 <div className="screenshot">
   <ThemedImage
@@ -86,7 +86,8 @@ Every assistant below runs `deaconguard mcp` itself, as a local (stdio) MCP serv
 | Windsurf | `~/.codeium/windsurf/mcp_config.json` |
 | Gemini CLI | `~/.gemini/settings.json` |
 | Cline | **MCP Servers → Configure**: `cline_mcp_settings.json` |
-| VS Code (GitHub Copilot) | **MCP: Open User Configuration**, in the format below |
+| GitHub Copilot in VS Code | **MCP: Open User Configuration**, in the format below |
+| GitHub Copilot in JetBrains IDEs or Visual Studio | Their MCP settings, with the same command and arguments |
 | OpenAI Codex CLI | `~/.codex/config.toml`, in the format below |
 
 **Claude Code:**
@@ -111,7 +112,7 @@ claude mcp add --scope user deaconguard -- deaconguard mcp --url https://dg.exam
 }
 ```
 
-**VS Code:**
+**GitHub Copilot in VS Code:**
 
 ```json
 {
@@ -139,7 +140,7 @@ args = ["mcp", "--url", "https://dg.example.com:8443",
 
 **Other assistants:** any that can run a local (stdio) MCP server, such as JetBrains AI Assistant or Zed, take the same command and arguments in their MCP settings. Instead of the arguments, `deaconguard mcp` also reads `DEACONGUARD_URL`, `DEACONGUARD_API_TOKEN` and `DEACONGUARD_CA_FILE`.
 
-**Chat websites,** such as claude.ai in a browser, ChatGPT or the Gemini app, can't start a program on your computer, so they can't use `deaconguard mcp`. DeaconGuard has no MCP server on the internet for them on purpose, so your server stays closed: use one of the assistants above.
+**Chat websites,** such as claude.ai in a browser, ChatGPT, the Gemini app or Microsoft Copilot, can't start a program on your computer, so they can't use `deaconguard mcp`. DeaconGuard has no MCP server on the internet for them on purpose, so your server stays closed: use one of the assistants above.
 
 After adding it, ask the assistant "What does DeaconGuard say about my servers?". Most assistants ask your permission the first time each tool is used.
 
