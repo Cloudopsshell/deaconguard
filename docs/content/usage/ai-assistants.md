@@ -65,7 +65,18 @@ It ends at once without an error. A wrong token, address or certificate says whi
 
 ### 5. Add it to your assistant
 
-Use the full paths, and your server's address.
+Every assistant below runs `deaconguard mcp` itself, as a local (stdio) MCP server, with the same arguments. Use full paths and your server's address. Keep the settings in your own account, not in a project's files that others share.
+
+| Assistant | Where it goes |
+| --- | --- |
+| Claude Code | The `claude mcp add` command below |
+| Claude Desktop | **Settings → Developer → Edit Config**: `claude_desktop_config.json`, then restart Claude |
+| Cursor | `~/.cursor/mcp.json` |
+| Windsurf | `~/.codeium/windsurf/mcp_config.json` |
+| Gemini CLI | `~/.gemini/settings.json` |
+| Cline | **MCP Servers → Configure**: `cline_mcp_settings.json` |
+| VS Code (GitHub Copilot) | **MCP: Open User Configuration**, in the format below |
+| OpenAI Codex CLI | `~/.codex/config.toml`, in the format below |
 
 **Claude Code:**
 
@@ -74,7 +85,7 @@ claude mcp add --scope user deaconguard -- deaconguard mcp --url https://dg.exam
   --token-file ~/.config/deaconguard/api-token --ca-file ~/.config/deaconguard/server.crt
 ```
 
-**Claude Desktop:** in **Settings → Developer → Edit Config**, add to `claude_desktop_config.json`, then restart Claude:
+**Claude Desktop, Cursor, Windsurf, Gemini CLI and Cline** use the same `mcpServers` entry. Add it to the file's `mcpServers`, or create the file with:
 
 ```json
 {
@@ -89,9 +100,7 @@ claude mcp add --scope user deaconguard -- deaconguard mcp --url https://dg.exam
 }
 ```
 
-**Cursor:** the same `mcpServers` entry in `~/.cursor/mcp.json`.
-
-**VS Code:** run **MCP: Open User Configuration** and add:
+**VS Code:**
 
 ```json
 {
@@ -107,9 +116,21 @@ claude mcp add --scope user deaconguard -- deaconguard mcp --url https://dg.exam
 }
 ```
 
-Keep these in your own settings, not in a project's files that others share.
+**OpenAI Codex CLI:**
 
-Other assistants: run `deaconguard mcp` with the same arguments as a local (stdio) MCP server. Instead of the arguments, it also takes `DEACONGUARD_URL`, `DEACONGUARD_API_TOKEN` and `DEACONGUARD_CA_FILE`.
+```toml title="~/.codex/config.toml"
+[mcp_servers.deaconguard]
+command = "/usr/local/bin/deaconguard"
+args = ["mcp", "--url", "https://dg.example.com:8443",
+        "--token-file", "/Users/you/.config/deaconguard/api-token",
+        "--ca-file", "/Users/you/.config/deaconguard/server.crt"]
+```
+
+**Other assistants:** any that can run a local (stdio) MCP server, such as JetBrains AI Assistant or Zed, take the same command and arguments in their MCP settings. Instead of the arguments, `deaconguard mcp` also reads `DEACONGUARD_URL`, `DEACONGUARD_API_TOKEN` and `DEACONGUARD_CA_FILE`.
+
+**Chat websites,** such as claude.ai in a browser, ChatGPT or the Gemini app, can't start a program on your computer, so they can't use `deaconguard mcp`. DeaconGuard has no MCP server on the internet for them on purpose, so your server stays closed: use one of the assistants above.
+
+After adding it, ask the assistant "What does DeaconGuard say about my servers?". Most assistants ask your permission the first time each tool is used.
 
 ## Tools
 
@@ -131,6 +152,29 @@ Hosts can be named by ID, name or address. An answer is at most 100 KB: ask abou
 ### Starting scans
 
 To let the assistant start scans, add `--allow-scans`, and give it a token with the **Operator** role. Scans only read the machine. Each one is in the **Audit log** as started by your account's API token, such as `admin (API token Claude on my laptop)`. Without `--allow-scans`, the tool isn't offered at all, whatever the token's role.
+
+## Getting good answers
+
+The assistant reads what DeaconGuard found; it doesn't look at your machines itself. A few habits help:
+
+- **Start wide, then narrow.** "Summarize DeaconGuard" first, then one host, then one check: "Show web-01's configuration findings, high and above".
+- **Name the host,** by its name in the dashboard or its address.
+- **Ask what to fix first.** "Which vulnerabilities on prod hosts are known to be exploited, and which have a fix?" DeaconGuard already ranks them; the assistant can group them into a plan.
+- **Ask for the evidence.** Each finding has its rule, evidence and the fix DeaconGuard suggests; ask the assistant to quote them, so you can check its summary.
+- **Results are as fresh as the last scan.** The answer says when the scan ran and which checks it had. A check that wasn't run found nothing because it didn't look: run it from the dashboard, or with `--allow-scans`, and ask again.
+- **You run the commands.** Treat a suggested command like one from a colleague: read it, then run it yourself.
+
+Questions to start with:
+
+| For | Ask |
+| --- | --- |
+| A morning check | "What's new or urgent in DeaconGuard since yesterday?" |
+| Planning fixes | "Make a plan to fix the critical and high vulnerabilities on hosts tagged prod, grouped by package." |
+| One server | "Go through db-02's latest scan: what's wrong, and in what order should I fix it?" |
+| An alert | "Explain the latest live detection alert on web-01, and the steps DeaconGuard suggests." |
+| Docker | "Which containers on docker-01 are privileged or get passwords in environment variables?" |
+| Kubernetes | "Which workloads in the shop cluster run as root or without limits?" |
+| A report | "Write a short summary of our security for this week's team meeting." |
 
 ## Keeping it safe
 
