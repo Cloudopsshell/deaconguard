@@ -527,6 +527,14 @@ curl -H "Authorization: Bearer $DEACONGUARD_TOKEN" https://SERVER:8443/api/vulne
 
 A token acts as its account: it never has more than the account's role, follows the account if it is demoted, and stops when the account is disabled. Tokens can't manage accounts, tokens or sign-in. The token is shown once; only its hash is stored. Each one shows when and from where it was last used, its actions are in the audit log as `NAME (API token TOKEN)`, and admins see and revoke everyone's on the **Accounts** page. Wrong tokens are limited per address like sign-ins. See [API](https://docs.deaconguard.io/reference/api).
 
+## Use with AI assistants
+
+**Works with your AI assistant.** `deaconguard mcp` lets Claude, Cursor, VS Code and other [MCP](https://modelcontextprotocol.io) tools read your DeaconGuard server and answer questions such as "which servers have known exploited vulnerabilities?" or "what should I do about this alert?". It runs on your own computer, reads the server's API with a Viewer API token, and changes nothing; starting scans is off unless you allow it. DeaconGuard itself contains no AI and sends nothing to one: what your assistant reads goes to its provider, so check that is allowed where you work. See [Use with AI assistants](https://docs.deaconguard.io/usage/ai-assistants).
+
+```sh
+deaconguard mcp --url https://SERVER:8443 --token-file ~/.config/deaconguard/api-token --ca-file ~/.config/deaconguard/server.crt
+```
+
 ## Reports
 
 **Create report** on an audit or scan freezes it as a report for a client: a **PDF** with a cover page (your logo, company and contact line from **Settings**, the client's name, the grade and score), a summary, what changed since an earlier audit, every failed control with its evidence and fix, accepted risks, vulnerabilities with their CVSS score and exploitation (known exploited first), and the inventory. The same report downloads as **HTML**, **Excel** (Summary, Items with filters, Inventory), **CSV** and **JSON**. The server makes the PDF itself; nothing extra is installed.

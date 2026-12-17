@@ -27,6 +27,9 @@ curl -fsSL https://get.deaconguard.io | DEACONGUARD_VERSION=@RELEASE@ DEACONGUAR
 | `DEACONGUARD_AGENT_CONFIG` | The agent's configuration file. Default: `/etc/deaconguard/agent.json` for root. |
 | `DEACONGUARD_TOKEN` | Read by `deaconguard setup agent` when no `--token-file` is given. |
 | `DEACONGUARD_NAME` | Read by `deaconguard setup agent` and `deaconguard agent enroll` when no `--name` is given, and by `deaconguard agent run` when it enrolls itself: the host's [name](../usage/agents.md#names) on the dashboard. |
+| `DEACONGUARD_URL` | The server's address for `deaconguard mcp` when no `--url` is given (1.46.0 and later). |
+| `DEACONGUARD_API_TOKEN` | The API token for `deaconguard mcp` when no `--token-file` is given. |
+| `DEACONGUARD_CA_FILE` | The certificate `deaconguard mcp` trusts for the server when no `--ca-file` is given. |
 
 ## Containers
 

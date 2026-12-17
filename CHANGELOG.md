@@ -8,6 +8,13 @@ upgrade notes.
 
 ## [Unreleased]
 
+## [1.46.0] - 2026-12-17
+
+### Added
+
+- **Use with AI assistants.** `deaconguard mcp` lets AI assistants that support the Model Context Protocol (MCP), such as Claude Desktop, Claude Code, VS Code and Cursor, read a DeaconGuard server: the summary, hosts, a scan's findings (by check, severity or text), vulnerabilities, live detection alerts and the steps to take about them, Kubernetes clusters and registry images. It runs on the person's own computer, started by their assistant, and reads the server's API with an API token, best one with the Viewer role; nothing changes on the server. It changes nothing, and tells the assistant to treat what it reads as data, not instructions. `--allow-scans` adds a tool to start scans, which needs an Operator token and is in the audit log. It checks the address, certificate (`--ca-file` for the server's own) and token when it starts. DeaconGuard contains no AI and sends nothing to one. See [Use with AI assistants](https://docs.deaconguard.io/usage/ai-assistants).
+- The documentation has an `llms.txt`: every page with its description, for AI tools that read documentation.
+
 ## [1.45.0] - 2026-12-13
 
 ### Added

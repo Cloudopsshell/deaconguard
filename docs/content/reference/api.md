@@ -39,6 +39,8 @@ curl -H "Authorization: Bearer $DEACONGUARD_TOKEN" -H "Content-Type: application
 
 With the server's self-signed certificate, give `curl` the certificate with `--cacert`, or use your own trusted certificate; don't turn verification off.
 
+AI assistants read the API through `deaconguard mcp`, with a token of their own: see [Use with AI assistants](../usage/ai-assistants.md).
+
 Errors come back as `{"error": "…"}` with the HTTP status: 401 for a token that is wrong, revoked or expired, 403 for one whose role isn't enough, 429 after too many wrong tokens from one address (wait 15 minutes).
 
 ## Useful endpoints
