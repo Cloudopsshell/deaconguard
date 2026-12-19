@@ -14,10 +14,16 @@ The site itself (theme, navigation, search, the nginx server) is built in a sepa
 
 ## Check your change
 
-CI's **Docs** check runs `node scripts/check-docs.mjs`, which needs only Node.js. Run it before you push:
+CI's **Docs** check starts with `node scripts/check-docs.mjs`, which needs only Node.js. Run it before you push:
 
 ```sh
 node scripts/check-docs.mjs
 ```
 
-It fails when a page is missing from `sidebars.js` (or a sidebar entry has no page), when a link points to a page or heading that doesn't exist, or when an image is missing. The full site build happens in the website when a release is published.
+CI also compiles every page as the website does, which finds pages that pass the first check but don't build:
+
+```sh
+npm ci --prefix scripts/mdx && npm run check --prefix scripts/mdx
+```
+
+The first check fails when a page is missing from `sidebars.js` (or a sidebar entry has no page), when a link points to a page or heading that doesn't exist, or when an image is missing. The full site build happens in the website when a release is published.

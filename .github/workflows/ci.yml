@@ -250,6 +250,12 @@ jobs:
       - name: Pages, sidebar, links, headings and images
         run: node scripts/check-docs.mjs
 
+      # A page can pass the check above and still stop the website's build.
+      - name: Every page compiles
+        run: |
+          npm ci --prefix scripts/mdx --ignore-scripts --no-audit --no-fund
+          npm run check --prefix scripts/mdx
+
   helm-upgrade:
     name: Helm upgrade
     runs-on: [self-hosted, deaconguard]

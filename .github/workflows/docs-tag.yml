@@ -31,3 +31,8 @@ jobs:
 
       - name: Check the tag
         run: sh scripts/docs-tag.sh --check "$GITHUB_REF_NAME"
+
+      - name: Every page compiles
+        run: |
+          npm ci --prefix scripts/mdx --ignore-scripts --no-audit --no-fund
+          npm run check --prefix scripts/mdx

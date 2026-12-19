@@ -9,3 +9,4 @@ LICENSE
 deaconguard
 web/node_modules
 web/dist
+scripts/mdx
