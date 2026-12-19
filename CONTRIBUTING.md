@@ -13,6 +13,8 @@ make test vet     # Go tests and vet
 make ui-dev       # web UI with hot reload; run ./deaconguard serve alongside it
 ```
 
+Using an AI coding assistant? It should follow [AGENTS.md](AGENTS.md), which is also a short version of the rules below. You are responsible for what you submit: read it, test it, and make sure it is yours to contribute.
+
 ## Make a change
 
 1. **Open an issue first** for anything larger than a small fix, so the approach can be agreed before you write code.

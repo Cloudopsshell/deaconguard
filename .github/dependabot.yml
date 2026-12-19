@@ -18,6 +18,15 @@ updates:
       web-minor-and-patch:
         update-types: ["minor", "patch"]
 
+  # The compiler CI's Docs check uses; nothing here ships.
+  - package-ecosystem: npm
+    directory: /scripts/mdx
+    schedule:
+      interval: monthly
+    groups:
+      docs-check:
+        patterns: ["*"]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

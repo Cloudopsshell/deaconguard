@@ -13,11 +13,12 @@
 #
 # A docs tag is refused unless everything changed since vX.Y.Z is
 # documentation: docs/, the Markdown files at the top, the README's screenshots
-# (assets/screenshots/), and scripts/check-docs.mjs.
+# (assets/screenshots/), the AI assistants' guides (.claude/) and the docs
+# scripts (scripts/check-docs.mjs, scripts/mdx/).
 # Code changes need an app release instead (RELEASING.md).
 set -eu
 
-allowed='^(docs/|[^/]+\.md$|assets/screenshots/|scripts/check-docs\.mjs$|scripts/docs-tag\.sh$|\.github/workflows/docs-tag\.yml$)'
+allowed='^(docs/|[^/]+\.md$|assets/screenshots/|scripts/check-docs\.mjs$|scripts/mdx/|\.claude/|scripts/docs-tag\.sh$|\.github/workflows/docs-tag\.yml$)'
 
 check() { # release tag, commit
 	changed=$(git diff --name-only "$1" "$2")

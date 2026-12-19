@@ -38,9 +38,7 @@ Follow [Semantic Versioning](https://semver.org):
 3. **Tag a release candidate** from `main` to test the pipeline without affecting users:
 
    ```sh
-   git switch main && git pull
-   git tag -a vX.Y.Z-rc.1 -m "DeaconGuard X.Y.Z release candidate 1"
-   git push origin vX.Y.Z-rc.1
+   sh scripts/release-tag.sh X.Y.Z-rc.1 --push
    ```
 
    The GitHub release is marked as a pre-release. Install it, check `deaconguard version`, and scan a test machine. Then test it **the way the docs tell people to**, starting from the **previous release**, with each command copied from the page as it is written:
@@ -64,9 +62,10 @@ Follow [Semantic Versioning](https://semver.org):
 4. **Tag the release** from the same commit once the candidate works:
 
    ```sh
-   git tag -a vX.Y.Z -m "DeaconGuard X.Y.Z"
-   git push origin vX.Y.Z
+   sh scripts/release-tag.sh X.Y.Z --push
    ```
+
+   It tags the newest candidate's commit, whatever has been merged to `main` since. The date in `CHANGELOG.md` must be today's (UTC). If it has passed, merge a pull request that changes only the date there and in the upgrade notes; the script then tags `main`, as long as nothing but documentation changed since the candidate.
 
 5. **Check the release** on GitHub: the notes and the assets, including `install.sh` and `checksums.txt.sigstore.json`. The workflow verifies the signature before it finishes.
 6. **Check what people read**, once the website has rebuilt for the release (hourly, or run its Build workflow): `get.deaconguard.io/stable.txt`, the pages the release changed on docs.deaconguard.io, the homepage at deaconguard.io if the release changes what it describes (its own PR, in the website repository, merged after the release), and the README on GitHub, diagrams included.
