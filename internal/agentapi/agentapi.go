@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"deaconguard/internal/admission"
 	"deaconguard/internal/agentversion"
 	"deaconguard/internal/live"
 	"deaconguard/internal/scan"
@@ -297,6 +298,33 @@ type LiveReply struct {
 	// Watch is the files and folders chosen to watch on the machine
 	// (1.41.0 and later), at most MaxLiveWatch of them.
 	Watch []live.Watch `json:"watch,omitempty"`
+}
+
+// PathAdmission receives the cluster agent's admission decisions, the ones
+// that warned or refused, and the images it wants judged, as an
+// AdmissionReport, every AdmissionInterval or soon after a refusal; the
+// reply is an AdmissionReply (1.47.0 and later).
+const (
+	PathAdmission         = "admission"
+	AdmissionInterval     = 30 * time.Second
+	MaxAdmissionDecisions = 100
+	MaxAdmissionImages    = 200
+)
+
+// AdmissionReport is the webhook's mode, its decisions since the last
+// report, and the image references it hasn't a verdict for.
+type AdmissionReport struct {
+	Mode      string               `json:"mode"`
+	Decisions []admission.Decision `json:"decisions,omitempty"`
+	Images    []string             `json:"images,omitempty"`
+}
+
+// AdmissionReply holds the verdicts for the images the server has checked,
+// by reference as asked; images it hasn't checked yet are left out and
+// asked again later. Details links to the cluster's Admission tab.
+type AdmissionReply struct {
+	Images  map[string]admission.Verdict `json:"images,omitempty"`
+	Details string                       `json:"details,omitempty"`
 }
 
 // MaxLiveWatch bounds the watched paths sent to one machine.

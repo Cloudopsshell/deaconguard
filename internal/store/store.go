@@ -370,6 +370,11 @@ func migrate(db *sql.DB) error {
 			return err
 		}
 	}
+	if version < 39 {
+		if err := execInTx(db, schemaV39); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -901,6 +906,33 @@ const schemaV30 = `
 ALTER TABLE network_targets ADD COLUMN web INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE network_targets ADD COLUMN web_paths INTEGER NOT NULL DEFAULT 1;
 PRAGMA user_version = 30;`
+
+// schemaV39 keeps the admission webhook's decisions, the deploys it warned
+// about or refused (1.47.0), and each cluster's admission mode.
+const schemaV39 = `
+CREATE TABLE admission_status (
+	host_id TEXT PRIMARY KEY REFERENCES hosts (id) ON DELETE CASCADE,
+	mode TEXT NOT NULL,
+	reported_at TEXT NOT NULL
+);
+CREATE TABLE admission_decisions (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	host_id TEXT NOT NULL REFERENCES hosts (id) ON DELETE CASCADE,
+	at TEXT NOT NULL,
+	mode TEXT NOT NULL,
+	outcome TEXT NOT NULL,
+	operation TEXT NOT NULL DEFAULT '',
+	kind TEXT NOT NULL DEFAULT '',
+	namespace TEXT NOT NULL DEFAULT '',
+	name TEXT NOT NULL DEFAULT '',
+	user TEXT NOT NULL DEFAULT '',
+	dry_run INTEGER NOT NULL DEFAULT 0,
+	images TEXT NOT NULL DEFAULT '',
+	reasons TEXT NOT NULL DEFAULT '',
+	repeats INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX admission_decisions_by_host ON admission_decisions (host_id, id);
+PRAGMA user_version = 39;`
 
 // schemaV38 keeps whether each scanned image is signed (1.43.0), so the list
 // of images needn't read results. It is empty for scans before that.

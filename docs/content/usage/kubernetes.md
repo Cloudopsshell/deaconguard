@@ -99,18 +99,107 @@ The scan's notes say how many images came from each.
 
 On the cluster's page, **Scan when the cluster changes** has the cluster checked within about a minute of a change: the cluster agent watches workloads, roles, namespaces and network policies through the API (the `watch` permission, which the chart's role has), and counts only what a scan would see. A Deployment's rollout or a pod restarting isn't a change; a new spec, a new role binding or a pod no controller owns is. Changes within a minute of the last such scan wait for the next one, so a busy cluster is scanned at most once a minute.
 
-### Warnings as workloads are applied
+### Check deploys as they happen
 
-With `cluster.admission.enabled=true`, the cluster agent is also a validating admission webhook in **warn** mode. Each workload and role created or changed is checked with the same rules, and the client shows what it found; the object is always allowed:
+The cluster agent can also be the cluster's **admission webhook**: before Kubernetes saves a workload or role that someone creates or changes, it asks DeaconGuard, and DeaconGuard answers at once. `cluster.admission.mode` in the Helm chart chooses what the answer can be:
+
+| Mode | What happens |
+| --- | --- |
+| `off` | The default. No webhook: Kubernetes never asks DeaconGuard. |
+| `warn` | Every deploy goes through. The person or pipeline deploying sees DeaconGuard's warnings (1.5.0 and later; `cluster.admission.enabled=true` before 1.47.0). |
+| `block` | A deploy with findings at `blockSeverity` or above (`critical` by default), or with an image that has vulnerabilities known to be exploited, is **refused**, with the reasons. Smaller findings only warn (1.47.0 and later). |
+
+Block mode is the one part of DeaconGuard that can say no: it refuses new deploys your rules rule out. It never stops, changes or deletes what already runs, and the cluster agent keeps its read-only role; the API server acts on its answer.
+
+#### How an answer is made
 
 ```text
-$ kubectl apply -f debug.yaml
-Warning: DeaconGuard DG-K8S-001 critical: Deployment shop/debug-tools: container tools is privileged
-Warning: DeaconGuard DG-K8S-002 high: Deployment shop/debug-tools: hostNetwork: true
-deployment.apps/debug-tools created
+kubectl, Helm, Argo CD, Flux, a CI job
+        │  apply a Deployment
+        ▼
+Kubernetes API server ──HTTPS: "may this be saved?"──▶ DeaconGuard cluster agent
+        ▲                                                │ the manifest rules, and the images it knows
+        └───── allowed, or refused with the reasons ◀────┘
+                                                         │ every 30 seconds, as the agent always connects
+                                                         ▼
+                                           DeaconGuard server: keeps each decision, notifies,
+                                           and sends back what it knows about the images
 ```
 
-`cluster.admission.severity` (`medium` by default) sets the least severity that warns, and the `deaconguard.io/ignore` annotation is honoured. Kubernetes' own namespaces and the release's are left out. The chart makes the webhook's certificate and keeps it across upgrades; if the agent's pod is down, requests go through (`failurePolicy: Ignore`), so the webhook never stands in the way of a deployment. The pod then listens on port 8443, for the API server only.
+1. **Who asks:** the Kubernetes API server, for every create or change of a Pod, Deployment, StatefulSet, DaemonSet, ReplicaSet, Job, CronJob, Role, RoleBinding, ClusterRole or ClusterRoleBinding, outside the left-out namespaces. A controller's pods, ReplicaSets and Jobs were checked through the controller, so they are let through.
+2. **Who answers:** the cluster agent, from what it already holds, in milliseconds. It checks the object with the same rules as [manifest scans](./config-checks.md), and each image it runs against what the server has checked. It reads no image and asks the server nothing while Kubernetes waits, so deploys aren't slowed down and are still checked if the server is briefly down.
+3. **The answer:** allowed with warnings, or refused with a message that says what was wrong, how to fix it, that the cluster's admins chose to block it, and a link to the cluster's Admission tab, once the dashboard's address is set under **Notifications**.
+
+#### What's checked
+
+- **The workload itself**, on every request: privileged containers, host namespaces and paths, running as root, missing limits, risky roles, and the other manifest rules. `severity` (`medium` by default) is the least that warns.
+- **Its images**, from what DeaconGuard has already checked: [image scans](./images.md), including the new pushes of [watched repositories](./images.md#watch-a-repository), and the images the cluster runs, checked by cluster scans. An image with vulnerabilities known to be exploited is refused in block mode, or only warned about with `blockExploitedImages: false`.
+- **A new image DeaconGuard hasn't seen** can't be judged while Kubernetes waits: reading it takes longer than Kubernetes allows. It is let through on the workload rules, and the server checks it in the background, so the next deploy of it gets the full answer. To judge images before their first deploy, scan them in CI with the [GitHub Action or GitLab template](./ci-cd.md), or watch their repository: a watched repository's new pushes are scanned within a minute or two, usually before Flux or Argo CD Image Updater deploys them.
+
+#### What the person deploying sees
+
+They see DeaconGuard's answer where they deploy, whatever they know of its settings. Say someone applies a privileged nginx whose image has exploited vulnerabilities:
+
+```text
+$ kubectl apply -f nginx.yaml            # warn mode
+Warning: DeaconGuard DG-K8S-001 critical: Deployment web/nginx: container nginx is privileged
+Warning: DeaconGuard image nginx:1.25 has 2 vulnerabilities known to be exploited; most urgent to fix: CVE-…, CVE-…
+deployment.apps/nginx created
+
+$ kubectl apply -f nginx.yaml            # block mode
+Error from server (Forbidden): error when creating "nginx.yaml": admission webhook "block.deaconguard.io" denied the request: DeaconGuard blocked Deployment web/nginx:
+- DG-K8S-001 critical: Deployment web/nginx: container nginx is privileged. A privileged container has every capability and the node's devices: it is root on the node. Remove privileged and add only the capabilities it needs
+- image nginx:1.25 has 2 vulnerabilities known to be exploited; most urgent to fix: CVE-…, CVE-…. Use a newer build of the image
+Your cluster's admins set DeaconGuard to block these; ask them if you need an exception. Details: https://dashboard.example.com/hosts/…?view=admission
+```
+
+| Where they deploy from | A refusal | A warning |
+| --- | --- | --- |
+| `kubectl` | The command fails (exit status 1) with the message above | Printed as `Warning:` lines; the deploy succeeds |
+| Helm | `Error: UPGRADE FAILED: … denied the request: DeaconGuard blocked …` | Printed as warnings |
+| A CI job running either | The step fails and its log holds the message | In the job's log |
+| Argo CD | The application's sync fails, with the message | Not shown; see the Admission tab |
+| Flux | The Kustomization or HelmRelease is not ready, with the message (`flux get kustomizations`, its events, and Flux's own alerts) | Not shown; see the Admission tab |
+
+A refused object isn't saved, so there is no pod, pod log or event for it. A refused change to a workload that already runs leaves the running version in place: with GitOps, the cluster keeps the last good version while Git has the refused one, and the tool retries until Git changes. When a running Deployment's new pods are refused, such as after a scale-up, `kubectl describe deployment` and `kubectl get events` show `FailedCreate … DeaconGuard blocked …`.
+
+#### What the admins see
+
+<div className="screenshot">
+  <ThemedImage
+    alt="A cluster's Admission tab in block mode: counts of deploys blocked and warned about in the last day and week, and a list of refused deploys of nginx with when, who, the image, and why: a privileged container, and an image with vulnerabilities known to be exploited."
+    sources={{ light: '/img/screens/admission-light.png', dark: '/img/screens/admission-dark.png' }}
+  />
+</div>
+
+- **The cluster's Admission tab** in the dashboard: the mode, how many deploys were blocked and warned about in the last day and week, and each one: when, what, the images, who (the account Kubernetes names, such as `alex@example.com` or `system:serviceaccount:flux-system:kustomize-controller`) and why. Server-side test runs (`--dry-run=server`, and the first step of each Flux apply) are marked; the same decision again within an hour is counted on one line, so a GitOps tool retrying doesn't flood it. 5,000 decisions a cluster are kept, for 90 days.
+- **Notifications:** **Blocked deploys** sends each refusal to the channels that choose it; warnings aren't sent.
+- **The server's log**, a line for each refusal.
+- The API server's own audit log, if the cluster has one turned on, records the webhook's answer too.
+
+#### Settings
+
+| Value | Default | What it does |
+| --- | --- | --- |
+| `cluster.admission.mode` | `off` | `off`, `warn` or `block` |
+| `cluster.admission.severity` | `medium` | The least severity that warns: `critical`, `high`, `medium` or `low` |
+| `cluster.admission.blockSeverity` | `critical` | In block mode, the least severity that refuses |
+| `cluster.admission.blockExploitedImages` | `true` | In block mode, refuse images with vulnerabilities known to be exploited; `false` only warns |
+| `cluster.admission.failClosed` | `false` | When the webhook can't answer, because the cluster agent's pod is down: `false` lets deploys through; `true` refuses every deploy it covers until it's back |
+| `cluster.admission.excludeNamespaces` | `[]` | More namespaces to leave out, besides `kube-system`, `kube-public`, `kube-node-lease` and the release's own |
+
+For example, block critical findings and exploited images, and warn about high ones:
+
+```bash
+helm upgrade deaconguard oci://ghcr.io/cloudopsshell/charts/deaconguard -n deaconguard --reset-then-reuse-values \
+  --set cluster.admission.mode=block --set cluster.admission.severity=high
+```
+
+- **Exceptions:** the `deaconguard.io/ignore` annotation on an object accepts the rules it names, as in manifest scans, such as `deaconguard.io/ignore: DG-K8S-001`. Label a namespace `deaconguard.io/admission=off` to leave it out: `kubectl label namespace debug deaconguard.io/admission=off`. Either can be a way out in an emergency; so can `mode=warn`.
+- **Try it first:** run `warn` for a while and read the Admission tab: what it lists is what `block` would refuse at the same severities, and `kubectl apply --dry-run=server` shows the answer without deploying.
+- **Certificate and port:** the chart makes the webhook's certificate and keeps it across upgrades. The cluster agent's pod then listens on port 8443, for the API server only.
+- **Light:** each answer is worked out in memory. The agent sends its decisions and questions every 30 seconds, and keeps at most 5,000 verdicts; the server checks new images one at a time, with the limits of cluster scans.
+- **Kustomize:** the webhook is in the Helm chart only.
 
 ## Logging in
 

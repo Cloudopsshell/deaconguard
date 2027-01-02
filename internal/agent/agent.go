@@ -236,12 +236,27 @@ func Run(ctx context.Context, config Config, path string, logf func(format strin
 		} else {
 			log.warn("Can't watch the cluster for changes: %v", err)
 		}
-		go serveAdmission(ctx, log)
 	}
 	// The node or machine agent watches it live too; a cluster agent has
 	// no machine of its own.
 	var current atomic.Pointer[serverClient]
 	current.Store(client)
+	if config.Cluster != "" {
+		admitted := make(chan struct{})
+		go func() {
+			defer close(admitted)
+			serveAdmission(ctx, &current, log)
+		}()
+		// On shutdown, wait a little for the webhook's last decisions.
+		defer func() {
+			if ctx.Err() != nil {
+				select {
+				case <-admitted:
+				case <-time.After(8 * time.Second):
+				}
+			}
+		}()
+	}
 	if config.Cluster == "" {
 		go runLive(ctx, &current, log)
 	}

@@ -210,11 +210,31 @@ cluster:
   nodeSelector: {}
   tolerations: []
   affinity: {}
-  # An admission webhook in warn mode (1.5.0 and later): kubectl shows
-  # warnings for risky workloads and roles as they are applied; nothing is
-  # ever blocked. The chart makes its certificate. Kubernetes' own
-  # namespaces and this release's are left out.
+  # The admission webhook: the cluster agent checks each workload and role
+  # as it is applied, and the images it runs against what DeaconGuard has
+  # already checked. The chart makes its certificate. Kubernetes' own
+  # namespaces, this release's, and namespaces labelled
+  # deaconguard.io/admission=off are left out.
   admission:
+    # off (the default): no webhook. warn (1.5.0 and later): everything is
+    # allowed, and kubectl and Helm print DeaconGuard's warnings. block
+    # (1.47.0 and later): a workload with findings at blockSeverity or
+    # above, or an image with vulnerabilities known to be exploited, is
+    # refused with the reasons; the rest only warns.
+    mode: "off"
+    # Before 1.47.0: true is mode warn. Kept for existing values files.
     enabled: false
     # The least severity that warns: critical, high, medium or low.
     severity: medium
+    # In block mode, the least severity that refuses.
+    blockSeverity: critical
+    # In block mode, refuse images with vulnerabilities known to be
+    # exploited; false only warns about them.
+    blockExploitedImages: true
+    # When the webhook can't answer (the cluster agent is down): false lets
+    # the deploy through; true refuses everything the webhook covers until
+    # it's back, so a broken agent stops deploys.
+    failClosed: false
+    # More namespaces to leave out, besides Kubernetes' own and this
+    # release's.
+    excludeNamespaces: []
