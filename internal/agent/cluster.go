@@ -80,7 +80,11 @@ func serveAdmission(ctx context.Context, current *atomic.Pointer[serverClient], 
 		handler.Store(&h)
 	}
 	build("")
-	go reportAdmission(ctx, current, state, mode, build, log)
+	reported := make(chan struct{})
+	go func() {
+		defer close(reported)
+		reportAdmission(ctx, current, state, mode, build, log)
+	}()
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /validate", func(w http.ResponseWriter, r *http.Request) { (*handler.Load()).ServeHTTP(w, r) })
 	server := &http.Server{
@@ -97,6 +101,13 @@ func serveAdmission(ctx context.Context, current *atomic.Pointer[serverClient], 
 	log.info("Admission webhook (%s mode) on %s", mode, address)
 	if err := server.ListenAndServeTLS("", ""); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.warn("The admission webhook stopped: %v", err)
+	}
+	if ctx.Err() != nil {
+		// Let the last decisions reach the server before the agent exits.
+		select {
+		case <-reported:
+		case <-time.After(7 * time.Second):
+		}
 	}
 }
 
@@ -249,6 +260,19 @@ func reportAdmission(ctx context.Context, current *atomic.Pointer[serverClient],
 	ticker := time.NewTicker(agentapi.AdmissionInterval)
 	defer ticker.Stop()
 	details := ""
+	// When the agent stops, as on an upgrade, the decisions not sent yet
+	// are sent once more, so a refusal just before isn't lost.
+	defer func() {
+		c := current.Load()
+		decisions, _ := state.take()
+		if c == nil || len(decisions) == 0 {
+			return
+		}
+		flush, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		var reply agentapi.AdmissionReply
+		_ = c.call(flush, http.MethodPost, agentapi.PathAdmission, agentapi.AdmissionReport{Mode: mode, Decisions: decisions}, &reply, 5*time.Second)
+	}()
 	for {
 		select {
 		case <-ctx.Done():

@@ -128,7 +128,7 @@ Kubernetes API server ──HTTPS: "may this be saved?"──▶ DeaconGuard clu
 
 1. **Who asks:** the Kubernetes API server, for every create or change of a Pod, Deployment, StatefulSet, DaemonSet, ReplicaSet, Job, CronJob, Role, RoleBinding, ClusterRole or ClusterRoleBinding, outside the left-out namespaces. A controller's pods, ReplicaSets and Jobs were checked through the controller, so they are let through.
 2. **Who answers:** the cluster agent, from what it already holds, in milliseconds. It checks the object with the same rules as [manifest scans](./config-checks.md), and each image it runs against what the server has checked. It reads no image and asks the server nothing while Kubernetes waits, so deploys aren't slowed down and are still checked if the server is briefly down.
-3. **The answer:** allowed with warnings, or refused with a message that says what was wrong, how to fix it, that the cluster's admins chose to block it, and a link to the cluster's Admission tab.
+3. **The answer:** allowed with warnings, or refused with a message that says what was wrong, how to fix it, that the cluster's admins chose to block it, and a link to the cluster's Admission tab, once the dashboard's address is set under **Notifications**.
 
 #### What's checked
 
@@ -143,14 +143,14 @@ They see DeaconGuard's answer where they deploy, whatever they know of its setti
 ```text
 $ kubectl apply -f nginx.yaml            # warn mode
 Warning: DeaconGuard DG-K8S-001 critical: Deployment web/nginx: container nginx is privileged
-Warning: DeaconGuard: image nginx:1.25 has 3 vulnerabilities known to be exploited (CVE-…, CVE-…)
+Warning: DeaconGuard image nginx:1.25 has 2 vulnerabilities known to be exploited; most urgent to fix: CVE-…, CVE-…
 deployment.apps/nginx created
 
 $ kubectl apply -f nginx.yaml            # block mode
 Error from server (Forbidden): error when creating "nginx.yaml": admission webhook "block.deaconguard.io" denied the request: DeaconGuard blocked Deployment web/nginx:
-- DG-K8S-001 critical: Deployment web/nginx: container nginx is privileged. Remove privileged: true …
-- image nginx:1.25 has 3 vulnerabilities known to be exploited (CVE-…, CVE-…). Use a newer build of the image
-Your cluster's admins set DeaconGuard to block these; ask them if you need an exception. Details: https://dashboard…/hosts/…?view=admission
+- DG-K8S-001 critical: Deployment web/nginx: container nginx is privileged. A privileged container has every capability and the node's devices: it is root on the node. Remove privileged and add only the capabilities it needs
+- image nginx:1.25 has 2 vulnerabilities known to be exploited; most urgent to fix: CVE-…, CVE-…. Use a newer build of the image
+Your cluster's admins set DeaconGuard to block these; ask them if you need an exception. Details: https://dashboard.example.com/hosts/…?view=admission
 ```
 
 | Where they deploy from | A refusal | A warning |
@@ -164,6 +164,13 @@ Your cluster's admins set DeaconGuard to block these; ask them if you need an ex
 A refused object isn't saved, so there is no pod, pod log or event for it. A refused change to a workload that already runs leaves the running version in place: with GitOps, the cluster keeps the last good version while Git has the refused one, and the tool retries until Git changes. When a running Deployment's new pods are refused, such as after a scale-up, `kubectl describe deployment` and `kubectl get events` show `FailedCreate … DeaconGuard blocked …`.
 
 #### What the admins see
+
+<div className="screenshot">
+  <ThemedImage
+    alt="A cluster's Admission tab in block mode: counts of deploys blocked and warned about in the last day and week, and a list of refused deploys of nginx with when, who, the image, and why: a privileged container, and an image with vulnerabilities known to be exploited."
+    sources={{ light: '/img/screens/admission-light.png', dark: '/img/screens/admission-dark.png' }}
+  />
+</div>
 
 - **The cluster's Admission tab** in the dashboard: the mode, how many deploys were blocked and warned about in the last day and week, and each one: when, what, the images, who (the account Kubernetes names, such as `alex@example.com` or `system:serviceaccount:flux-system:kustomize-controller`) and why. Server-side test runs (`--dry-run=server`, and the first step of each Flux apply) are marked; the same decision again within an hour is counted on one line, so a GitOps tool retrying doesn't flood it. 5,000 decisions a cluster are kept, for 90 days.
 - **Notifications:** **Blocked deploys** sends each refusal to the channels that choose it; warnings aren't sent.

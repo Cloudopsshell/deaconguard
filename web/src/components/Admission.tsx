@@ -139,7 +139,7 @@ function AdmissionView({ detail }: { detail: AdmissionDetail }) {
                     </div>
                     {d.images && d.images.length > 0 && <div className="mt-0.5 font-mono text-xs break-all text-slate-500 dark:text-slate-400">{d.images.join(", ")}</div>}
                   </Td>
-                  <Td className="text-sm break-all text-slate-600 dark:text-slate-300">{d.user || "–"}</Td>
+                  <Td className="min-w-36 text-sm [overflow-wrap:anywhere] text-slate-600 dark:text-slate-300">{d.user || "–"}</Td>
                   <Td>
                     <ul className="space-y-0.5 text-sm text-slate-700 dark:text-slate-200">
                       {d.reasons.map((reason) => (

@@ -225,6 +225,8 @@ On the dashboard the cluster is one host, and you manage it as one: its live det
 
 **Check deploys as they happen:** with `--set cluster.admission.mode=warn`, Kubernetes asks the cluster agent about every workload and role before saving it, and `kubectl`, Helm and CI jobs print DeaconGuard's warnings. With `mode=block` (1.47.0 and later), a deploy with critical findings, or an image with vulnerabilities known to be exploited, is refused with the reasons, and the cluster's **Admission** tab lists every deploy blocked or warned about, and who made it. It's off by default, never touches what already runs, and judges images from what DeaconGuard has already checked. See [Check deploys as they happen](https://docs.deaconguard.io/usage/kubernetes#check-deploys-as-they-happen).
 
+<img src="assets/screenshots/admission.png" alt="A cluster's Admission tab in block mode: deploys blocked and warned about, each with when, who, the image, and why." width="100%">
+
 **Kubernetes with Kustomize:** [deploy/kustomize](deploy/kustomize) has the same server and agent, plus an [ingress example](deploy/kustomize/examples/ingress-nginx.yaml): `kubectl apply -k "https://github.com/Cloudopsshell/deaconguard/deploy/kustomize/server?ref=vX.Y.Z"`, and `…/deploy/kustomize/agent?ref=vX.Y.Z`.
 
 See [Install with Docker](https://docs.deaconguard.io/installation/docker) and [Install in Kubernetes](https://docs.deaconguard.io/installation/kubernetes) for every option.

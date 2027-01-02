@@ -242,7 +242,20 @@ func Run(ctx context.Context, config Config, path string, logf func(format strin
 	var current atomic.Pointer[serverClient]
 	current.Store(client)
 	if config.Cluster != "" {
-		go serveAdmission(ctx, &current, log)
+		admitted := make(chan struct{})
+		go func() {
+			defer close(admitted)
+			serveAdmission(ctx, &current, log)
+		}()
+		// On shutdown, wait a little for the webhook's last decisions.
+		defer func() {
+			if ctx.Err() != nil {
+				select {
+				case <-admitted:
+				case <-time.After(8 * time.Second):
+				}
+			}
+		}()
 	}
 	if config.Cluster == "" {
 		go runLive(ctx, &current, log)

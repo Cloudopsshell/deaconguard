@@ -253,16 +253,15 @@ func fixOf(detail string) string {
 	if detail == "" {
 		return ""
 	}
-	if first, _, found := strings.Cut(detail, ". "); found {
-		detail = first
-	}
+	// A rule's detail says why it matters, then how to fix it: both help
+	// whoever was refused.
 	return ". " + strings.TrimSuffix(detail, ".")
 }
 
 func exploitedLine(image string, verdict Verdict) string {
 	line := fmt.Sprintf("image %s has %s known to be exploited", image, plural(verdict.Exploited, "vulnerability", "vulnerabilities"))
 	if len(verdict.Urgent) > 0 {
-		line += " (" + strings.Join(verdict.Urgent[:min(3, len(verdict.Urgent))], ", ") + ")"
+		line += "; most urgent to fix: " + strings.Join(verdict.Urgent[:min(3, len(verdict.Urgent))], ", ")
 	}
 	return line
 }

@@ -114,7 +114,7 @@ func TestBlockModeRefusesAndRecords(t *testing.T) {
 	if out.Allowed || out.Code != http.StatusForbidden {
 		t.Fatalf("a privileged deployment with an exploited image was allowed: %+v", out)
 	}
-	for _, want := range []string{"DeaconGuard blocked Deployment shop/web:", "DG-K8S-001 critical", "image nginx has 2 vulnerabilities known to be exploited (CVE-2026-1, CVE-2026-2)",
+	for _, want := range []string{"DeaconGuard blocked Deployment shop/web:", "DG-K8S-001 critical", "image nginx has 2 vulnerabilities known to be exploited; most urgent to fix: CVE-2026-1, CVE-2026-2",
 		"Your cluster's admins set DeaconGuard to block these", "https://dg.example.com/hosts/c1?tab=admission"} {
 		if !strings.Contains(out.Message, want) {
 			t.Fatalf("the refusal lacks %q:\n%s", want, out.Message)
