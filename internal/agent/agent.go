@@ -236,12 +236,14 @@ func Run(ctx context.Context, config Config, path string, logf func(format strin
 		} else {
 			log.warn("Can't watch the cluster for changes: %v", err)
 		}
-		go serveAdmission(ctx, log)
 	}
 	// The node or machine agent watches it live too; a cluster agent has
 	// no machine of its own.
 	var current atomic.Pointer[serverClient]
 	current.Store(client)
+	if config.Cluster != "" {
+		go serveAdmission(ctx, &current, log)
+	}
 	if config.Cluster == "" {
 		go runLive(ctx, &current, log)
 	}

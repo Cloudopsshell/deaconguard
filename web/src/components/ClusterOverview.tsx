@@ -16,6 +16,7 @@ import { Card, ErrorMessage, Loading, SearchBox, SeverityBadge, Table, Td, Th, c
 import { AgentStatus } from "../pages/Agents";
 import { agentOnline } from "../lib/hosts";
 import { LiveBadge, RuntimeTab } from "./LiveDetection";
+import { AdmissionTab } from "./Admission";
 import { ClusterCheckFindings, ClusterVulnerabilities } from "./ClusterFindings";
 import { timeAgo } from "../lib/format";
 import { QuantumBadge, quantumWords } from "./QuantumBadge";
@@ -29,9 +30,10 @@ export function ClusterOverview({ hostId }: { hostId: string }) {
   const { data, error, isPending } = useQuery({ queryKey: ["cluster", hostId], queryFn: () => api.clusterView(hostId), refetchInterval: 30_000 });
   // The tab is in the address, so links can open the Nodes or Runtime tab.
   const [searchParams, setSearchParams] = useSearchParams();
-  const tabIds = ["workloads", "nodes", "runtime", "vulnerabilities", "malware", "integrity", "images", "settings"] as const;
+  const tabIds = ["workloads", "nodes", "runtime", "admission", "vulnerabilities", "malware", "integrity", "images", "settings"] as const;
   type TabId = (typeof tabIds)[number];
-  const requested = (searchParams.get("view") ?? (searchParams.get("tab") === "runtime" ? "runtime" : "")) as TabId;
+  const legacyTab = searchParams.get("tab");
+  const requested = (searchParams.get("view") ?? (legacyTab === "runtime" || legacyTab === "admission" ? legacyTab : "")) as TabId;
   const tab: TabId = tabIds.includes(requested) ? requested : "workloads";
   const setTab = (id: TabId) => setSearchParams(id === "workloads" ? {} : { view: id }, { replace: true });
   if (isPending) return <Loading />;
@@ -49,6 +51,7 @@ export function ClusterOverview({ hostId }: { hostId: string }) {
     { id: "workloads", label: "Workloads" },
     { id: "nodes", label: `Nodes (${data.nodes.length})` },
     { id: "runtime", label: "Runtime" },
+    { id: "admission", label: "Admission" },
     { id: "vulnerabilities", label: "Vulnerabilities" },
     { id: "malware", label: "Malware" },
     { id: "integrity", label: "File integrity" },
@@ -96,6 +99,7 @@ export function ClusterOverview({ hostId }: { hostId: string }) {
         {tab === "workloads" && <WorkloadTree view={data} />}
         {tab === "nodes" && <NodeTable view={data} />}
         {tab === "runtime" && <RuntimeTab hostId={hostId} />}
+        {tab === "admission" && <AdmissionTab hostId={hostId} />}
         {tab === "vulnerabilities" && <ClusterVulnerabilities hostId={hostId} />}
         {tab === "malware" && (
           <ClusterCheckFindings hostId={hostId} checks={["malware", "antivirus"]} title="Malware on the nodes" empty="No malware found on the nodes" />

@@ -8,6 +8,22 @@ upgrade notes.
 
 ## [Unreleased]
 
+## [1.47.0] - 2027-01-02
+
+### Added
+
+- **Block mode for admission.** `cluster.admission.mode` in the Helm chart chooses whether Kubernetes asks the cluster agent about each deploy: `off` (the default), `warn`, which lets everything through with DeaconGuard's warnings, as `cluster.admission.enabled=true` did, or `block`, new, which refuses a workload with findings at `cluster.admission.blockSeverity` or above (`critical` by default), or whose image has vulnerabilities known to be exploited (`blockExploitedImages`, on by default), and warns about the rest. The refusal says what was wrong, how to fix it, and that the cluster's admins chose to block it, and kubectl, Helm, CI jobs, Argo CD and Flux show it. Nothing that already runs is stopped or changed.
+- **Images are judged at deploy time** in both modes, from what DeaconGuard has already checked: image scans, including watched repositories' new pushes, and the images clusters run. An image it hasn't seen is let through on the workload's rules and checked in the background, so its next deploy is judged.
+- **The cluster's Admission tab** lists each deploy warned about or refused: when, what, its images, the account that made it, and why, with counts for the last day and week. Server-side test runs are marked; the same decision again within an hour is counted on one line. Kept for 90 days, 5,000 a cluster. New in the API: `GET /api/hosts/{id}/admission`.
+- **Blocked deploys** notifications: each refusal, with what, who and why. Existing channels don't receive them until it's ticked.
+- The AI assistant tool `get_cluster` includes the cluster's admission decisions.
+- `cluster.admission.failClosed` refuses deploys while the webhook can't answer, for clusters that would rather wait than let anything through unchecked; off by default. `cluster.admission.excludeNamespaces` leaves more namespaces out, and a namespace labelled `deaconguard.io/admission=off` is left out too.
+
+### Changed
+
+- The webhook is named after its mode, `warn.deaconguard.io` or `block.deaconguard.io`, which kubectl prints with a refusal.
+- Database schema 39: the admission decisions and each cluster's mode.
+
 ## [1.46.0] - 2026-12-17
 
 ### Added
@@ -668,7 +684,8 @@ The first stable release, and the first published from this repository. DeaconGu
 
 - Updated excelize, the Excel report library, to a commit that fixes 15 advisories in reading workbooks (GHSA-mx22-3794-2vpv and others). DeaconGuard only writes workbooks, so none of them could be reached.
 
-[Unreleased]: https://github.com/Cloudopsshell/deaconguard/compare/v1.36.0...HEAD
+[Unreleased]: https://github.com/Cloudopsshell/deaconguard/compare/v1.47.0...HEAD
+[1.47.0]: https://github.com/Cloudopsshell/deaconguard/compare/v1.36.0...v1.47.0
 [1.36.2]: https://github.com/Cloudopsshell/deaconguard/compare/v1.36.1...v1.36.2
 [1.36.1]: https://github.com/Cloudopsshell/deaconguard/compare/v1.36.0...v1.36.1
 [1.36.0]: https://github.com/Cloudopsshell/deaconguard/compare/v1.31.0...v1.36.0

@@ -1,7 +1,14 @@
 {{- include "deaconguard.withDefaults" . }}
 {{- if .Values.cluster.enabled }}
 {{- $selector := dict "root" . "component" "cluster" }}
-{{- $admission := .Values.cluster.admission.enabled }}
+{{- $mode := lower (toString (.Values.cluster.admission.mode | default "off")) }}
+{{- if and (eq $mode "off") .Values.cluster.admission.enabled }}
+{{- $mode = "warn" }}
+{{- end }}
+{{- if not (has $mode (list "off" "warn" "block")) }}
+{{- fail (printf "cluster.admission.mode must be off, warn or block, not %q" $mode) }}
+{{- end }}
+{{- $admission := ne $mode "off" }}
 {{- $webhookName := printf "%s-admission" (include "deaconguard.clusterName" .) | trunc 63 | trimSuffix "-" }}
 {{- $tls := dict }}
 {{- if $admission }}
@@ -128,8 +135,14 @@ spec:
               value: /run/secrets/deaconguard-admission/tls.crt
             - name: DEACONGUARD_ADMISSION_KEY
               value: /run/secrets/deaconguard-admission/tls.key
+            - name: DEACONGUARD_ADMISSION_MODE
+              value: {{ $mode | quote }}
             - name: DEACONGUARD_ADMISSION_SEVERITY
               value: {{ .Values.cluster.admission.severity | quote }}
+            - name: DEACONGUARD_ADMISSION_BLOCK_SEVERITY
+              value: {{ .Values.cluster.admission.blockSeverity | default "critical" | quote }}
+            - name: DEACONGUARD_ADMISSION_BLOCK_EXPLOITED
+              value: {{ ternary "true" "false" (ne .Values.cluster.admission.blockExploitedImages false) | quote }}
           ports:
             - name: admission
               containerPort: 8443
@@ -218,8 +231,9 @@ spec:
       port: 443
       targetPort: admission
 ---
-# Warn mode: the webhook always allows; kubectl prints its warnings. If the
-# pod is down, requests go through (failurePolicy: Ignore).
+# Warn mode always allows and kubectl prints the warnings; block mode
+# refuses what the rules say. If the pod is down, requests go through
+# (failurePolicy: Ignore) unless failClosed is set.
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingWebhookConfiguration
 metadata:
@@ -228,10 +242,10 @@ metadata:
     {{- include "deaconguard.labels" . | nindent 4 }}
     app.kubernetes.io/component: cluster
 webhooks:
-  - name: warn.deaconguard.io
+  - name: {{ $mode }}.deaconguard.io
     admissionReviewVersions: [v1]
     sideEffects: None
-    failurePolicy: Ignore
+    failurePolicy: {{ ternary "Fail" "Ignore" (eq .Values.cluster.admission.failClosed true) }}
     timeoutSeconds: 5
     clientConfig:
       caBundle: {{ $tls.ca }}
@@ -243,7 +257,10 @@ webhooks:
       matchExpressions:
         - key: kubernetes.io/metadata.name
           operator: NotIn
-          values: [kube-system, kube-public, kube-node-lease, {{ .Release.Namespace | quote }}]
+          values: [kube-system, kube-public, kube-node-lease, {{ .Release.Namespace | quote }}{{ range .Values.cluster.admission.excludeNamespaces }}, {{ . | quote }}{{ end }}]
+        - key: deaconguard.io/admission
+          operator: NotIn
+          values: ["off"]
     rules:
       - apiGroups: [""]
         apiVersions: [v1]

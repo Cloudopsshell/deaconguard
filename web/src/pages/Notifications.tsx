@@ -52,6 +52,10 @@ const eventMeta: Record<NotificationEvent, { label: string; detail: string }> = 
     detail: "Live detection saw something suspicious as it happened, such as a shell started by a web server or a change to sudoers; also test alerts",
   },
   runtime_stopped: { label: "Live detection stopped", detail: "Live detection stopped on a host where it was running, so attacks there aren't seen as they happen" },
+  admission: {
+    label: "Blocked deploys",
+    detail: "A cluster's admission webhook, in block mode, refused a deploy: what, who, and why. Warnings aren't sent; the cluster's Admission tab lists them",
+  },
   image_report: {
     label: "Image scan reports",
     detail: "A watched repository's new push was scanned: its counts, what changed since the previous build, and the most urgent vulnerabilities. Each watch chooses which pushes, and to which channels",
@@ -75,6 +79,7 @@ const instantEvents: NotificationEvent[] = [
   "paths",
   "runtime",
   "runtime_stopped",
+  "admission",
   "image_report",
   "scan_failed",
   "scan_results",

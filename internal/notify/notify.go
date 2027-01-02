@@ -59,6 +59,7 @@ const (
 	EventPaths          = "paths"           // a host has a new high or critical way to root, a newly exposed secret, or a new secret left in a file
 	EventRuntime        = "runtime"         // live detection on a host raised alerts, or a test alert
 	EventRuntimeStopped = "runtime_stopped" // live detection stopped on a host where it was running
+	EventAdmission      = "admission"       // a cluster's admission webhook refused a deploy
 	EventScanResults    = "scan_results"    // a host scan finished: a summary of what it found
 	EventDigest         = "digest"          // the daily or weekly summary
 	EventImageReport    = "image_report"    // a watched repository's new push was scanned
@@ -66,7 +67,7 @@ const (
 )
 
 // Events lists the events channels subscribe to, in the dashboard's order.
-var Events = []string{EventExploited, EventCritical, EventMalware, EventIntegrity, EventCluster, EventExposure, EventConfig, EventChanges, EventPaths, EventRuntime, EventRuntimeStopped, EventImageReport, EventScanFailed, EventScanResults, EventAudit, EventAgentOffline, EventDigest}
+var Events = []string{EventExploited, EventCritical, EventMalware, EventIntegrity, EventCluster, EventExposure, EventConfig, EventChanges, EventPaths, EventRuntime, EventRuntimeStopped, EventAdmission, EventImageReport, EventScanFailed, EventScanResults, EventAudit, EventAgentOffline, EventDigest}
 
 // Levels say how urgent a message is.
 const (

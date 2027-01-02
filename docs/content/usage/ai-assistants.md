@@ -155,7 +155,7 @@ After adding it, ask the assistant "What does DeaconGuard say about my servers?"
 | `list_vulnerabilities` | CVEs across every host, most urgent first; one CVE's hosts and packages; only those known to be exploited |
 | `get_live_detection` | A host's live detection and its latest alerts |
 | `get_alert_steps` | What to do about an alert, with commands for you to review and run |
-| `get_cluster` | A Kubernetes cluster's nodes, workloads and pods, with their problems |
+| `get_cluster` | A Kubernetes cluster's nodes, workloads and pods, with their problems, and the deploys its admission webhook warned about or blocked (1.47.0 and later) |
 | `list_images` | The registry images DeaconGuard checks, and who signed them |
 | `start_scan` | Only with `--allow-scans`: starts a scan of a host |
 

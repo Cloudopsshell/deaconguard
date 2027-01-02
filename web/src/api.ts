@@ -559,12 +559,40 @@ export type NotificationEvent =
   | "paths"
   | "runtime"
   | "runtime_stopped"
+  | "admission"
   | "image_report"
   | "scan_failed"
   | "scan_results"
   | "audit"
   | "agent_offline"
   | "digest";
+
+/** One deploy a cluster's admission webhook warned about or refused. */
+export interface AdmissionDecision {
+  id: number;
+  at: string;
+  mode: "warn" | "block";
+  outcome: "warned" | "denied";
+  operation?: string;
+  kind: string;
+  namespace?: string;
+  name?: string;
+  user?: string;
+  /** A server-side test run, such as kubectl apply --dry-run=server or the first step of a Flux apply. */
+  dry_run?: boolean;
+  images?: string[];
+  reasons: string[];
+  /** The same decision again, counted rather than listed, within an hour. */
+  repeats?: number;
+}
+
+/** GET /api/hosts/{id}/admission. */
+export interface AdmissionDetail {
+  /** False when the cluster's webhook never reported: admission is off, or the cluster agent is older than 1.47.0. */
+  reported: boolean;
+  status: { mode: string; reported_at: string; denied_24h: number; warned_24h: number; denied_7d: number; warned_7d: number };
+  decisions: AdmissionDecision[];
+}
 
 /** A channel's settings. Saved secrets come back as "set" (password, secret) or the address's host (url); send them empty to keep them. */
 export interface ChannelConfig {
@@ -1777,6 +1805,7 @@ export const api = {
   setAllowSudo: (hostId: string, allow: boolean) => request<Host>("PATCH", `/api/hosts/${hostId}`, { allow_sudo: allow }),
   setAutoScanContainers: (hostId: string, on: boolean) => request<Host>("PATCH", `/api/hosts/${hostId}`, { auto_scan_containers: on }),
   live: (hostId: string) => request<LiveDetail>("GET", `/api/hosts/${hostId}/live`),
+  admission: (hostId: string) => request<AdmissionDetail>("GET", `/api/hosts/${hostId}/admission`),
   setLive: (hostId: string, enabled: boolean) => request<LiveDetail>("PUT", `/api/hosts/${hostId}/live`, { enabled }),
   testLive: (hostId: string) => request<void>("POST", `/api/hosts/${hostId}/live/test`),
   update: () => request<UpdateStatus>("GET", "/api/update"),

@@ -115,6 +115,8 @@ func newServer(ui fs.FS, scan scanFunc, network bool, pin string) (*Server, erro
 	s.agents = newAgentHub(s.runner)
 	images := newClusterImages(s)
 	s.agents.clusterImages, s.agents.nodeImages = images, images.recordNode
+	s.agents.admissionImages = newAdmissionImages(images)
+	s.agents.onAdmission = s.admissionReported
 	s.runner.onFinish = s.scanFinished
 	s.agents.presence.onQuiet = s.agentQuiet
 	s.agents.onLive = s.liveReported
@@ -172,6 +174,7 @@ func newServer(ui fs.FS, scan scanFunc, network bool, pin string) (*Server, erro
 	mux.HandleFunc("PUT /api/hosts/{id}/tags", s.needs(store.RoleOperator, s.setHostTags))
 	mux.HandleFunc("PUT /api/hosts/{id}/excluded", s.needs(store.RoleAdmin, s.setExcluded))
 	mux.HandleFunc("GET /api/hosts/{id}/live", s.getLive)
+	mux.HandleFunc("GET /api/hosts/{id}/admission", s.getAdmission)
 	mux.HandleFunc("PUT /api/hosts/{id}/live", s.needs(store.RoleAdmin, s.setLive))
 	mux.HandleFunc("POST /api/hosts/{id}/live/test", s.needs(store.RoleOperator, s.testLive))
 	mux.HandleFunc("GET /api/update", s.needs(store.RoleAdmin, s.getUpdate))
@@ -292,6 +295,7 @@ func newServer(ui fs.FS, scan scanFunc, network bool, pin string) (*Server, erro
 		agentMux.HandleFunc("GET "+agentapi.PathPrefix+agentapi.PathYARARules, s.agents.authenticated(s.agents.yaraRules))
 		agentMux.HandleFunc("POST "+agentapi.PathPrefix+agentapi.PathLogs, s.agents.authenticated(s.agents.agentLogs))
 		agentMux.HandleFunc("POST "+agentapi.PathPrefix+agentapi.PathLive, s.agents.authenticated(s.agents.agentLive))
+		agentMux.HandleFunc("POST "+agentapi.PathPrefix+agentapi.PathAdmission, s.agents.authenticated(s.agents.agentAdmission))
 		agentMux.HandleFunc("GET "+agentapi.PathPrefix+agentapi.PathHello, s.agents.authenticated(s.agents.hello))
 		agentMux.HandleFunc(agentapi.PathPrefix, func(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusNotFound, errors.New("unknown agent API endpoint"))

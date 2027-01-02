@@ -10,8 +10,9 @@ description: Where DeaconGuard keeps its files, and the ports it uses.
 | 8443/tcp | Server (HTTPS): the dashboard and its API | Browsers, and agents when the server has no agent port |
 | 8444/tcp | Server (HTTPS): the agent API alone; on by default with the install script from 1.9.0, the Helm chart, Kustomize and Compose; `--agent-listen` changes or turns it off | Agents |
 | 7480/tcp | Local mode, on `127.0.0.1` only (HTTP) | Your browser on the same machine |
+| 8443/tcp in the cluster agent's pod | The [admission webhook](../usage/kubernetes.md#check-deploys-as-they-happen), only with `cluster.admission.mode` `warn` or `block` in the Helm chart; a Service in the release's namespace, not exposed outside the cluster | The cluster's Kubernetes API server |
 
-Agents listen on nothing. Which port agents use with each way of installing: [Give agents their own port](../security/securing-the-dashboard.md#give-agents-their-own-port). Machines in other networks: [Reaching the agent port](../security/agent-network.md).
+Agents listen on nothing, except a cluster agent with admission turned on. Which port agents use with each way of installing: [Give agents their own port](../security/securing-the-dashboard.md#give-agents-their-own-port). Machines in other networks: [Reaching the agent port](../security/agent-network.md).
 
 ## Files
 

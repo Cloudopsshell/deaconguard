@@ -120,7 +120,7 @@ func (s *Server) tools() []tool {
 				return encode(steps)
 			}},
 		{name: "get_cluster", title: "Kubernetes cluster",
-			description: "A Kubernetes cluster's nodes, namespaces, workloads, pods and containers, with the problems in each.",
+			description: "A Kubernetes cluster's nodes, namespaces, workloads, pods and containers, with the problems in each, and admission: the deploys its webhook warned about or blocked, with who made them and why.",
 			properties:  map[string]any{"host": text("string", "The cluster, as list_hosts shows it.")}, required: []string{"host"},
 			run: func(ctx context.Context, s *Server, arguments json.RawMessage) (string, error) {
 				var input struct{ Host string }
@@ -134,6 +134,13 @@ func (s *Server) tools() []tool {
 				var cluster any
 				if err := s.api.Get(ctx, "/api/hosts/"+url.PathEscape(id)+"/cluster", nil, &cluster); err != nil {
 					return "", err
+				}
+				// Admission decisions come from 1.47.0; an older server has none, which isn't an error.
+				var admission any
+				if err := s.api.Get(ctx, "/api/hosts/"+url.PathEscape(id)+"/admission", nil, &admission); err == nil {
+					if view, ok := cluster.(map[string]any); ok {
+						view["admission"] = admission
+					}
 				}
 				return encode(cluster)
 			}},

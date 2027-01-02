@@ -193,7 +193,7 @@ With a values file, Helm uses the chart's defaults plus the file on each upgrade
 | `cluster.enrollment.existingSecret`, `.secretKey`, `.token` | `""`, `token`, `""` | The cluster agent's own token instead of `enrollment`'s; a one-time token is enough for it alone |
 | `cluster.persistence.size`, `.storageClass` | `16Mi`, the default class | The volume that keeps its identity |
 | `cluster.resources` | 20m CPU, 64 MiB requested; 256 MiB limit | |
-| `cluster.admission.enabled`, `.severity` | `false`, `medium` | [Warnings as workloads are applied](../usage/kubernetes.md#warnings-as-workloads-are-applied): a validating webhook in warn mode, with a certificate the chart makes |
+| `cluster.admission.mode`, `.severity`, `.blockSeverity`, `.blockExploitedImages`, `.failClosed`, `.excludeNamespaces` | `off`, `medium`, `critical`, `true`, `false`, `[]` | [Check deploys as they happen](../usage/kubernetes.md#check-deploys-as-they-happen): a validating webhook that warns (`warn`) or refuses what your rules rule out (`block`, 1.47.0 and later), with a certificate the chart makes. `cluster.admission.enabled=true`, from before 1.47.0, is `mode: warn` |
 | `server.nodeSelector`, `.tolerations`, `.affinity`, `.podAnnotations`, and the same for `agent` and `cluster` | | Scheduling and annotations |
 
 ## With Flux, Argo CD or a pipeline

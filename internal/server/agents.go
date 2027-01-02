@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"deaconguard/internal/admission"
 	"deaconguard/internal/agentapi"
 	"deaconguard/internal/audit"
 	"deaconguard/internal/buildinfo"
@@ -55,6 +56,10 @@ type agentHub struct {
 	// nodeImages hears about the builds agents read from running
 	// containers, so cluster scans needn't download them again.
 	nodeImages func(host store.Host, report map[string]any)
+	// onAdmission hears about each admission report's decisions, and
+	// admissionImages answers for the images webhooks ask about.
+	onAdmission     func(host store.Host, decisions []admission.Decision)
+	admissionImages *admissionImages
 	// onLive hears about each live detection report.
 	onLive func(host store.Host, previous string, status live.Status, alerts []live.Alert)
 }
